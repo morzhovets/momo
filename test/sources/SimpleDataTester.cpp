@@ -181,7 +181,12 @@ public:
 
 			auto voidVisitor = [i, &intCol] (void* item, auto columnInfo)
 			{
-				if (columnInfo.GetCode() == ColumnList::ColumnInfo::GetCode(intCol))
+				bool isIntCol = false;
+				if constexpr (std::is_member_object_pointer_v<IntCol>)
+					isIntCol = (columnInfo.GetStaticOffset() == ColumnList::ColumnInfo::GetStaticOffset(intCol));
+				else
+					isIntCol = (columnInfo.GetCode() == intCol.GetCode());
+				if (isIntCol)
 					*static_cast<int*>(item) = static_cast<int>(i);
 			};
 			row.VisitPointers(voidVisitor);
