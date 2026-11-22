@@ -104,9 +104,7 @@ namespace internal
 	class BucketBase
 	{
 	public:
-		struct PreparedCode
-		{
-		};
+		typedef Empty PreparedCode;
 
 	public:
 		MOMO_FORCEINLINE static PreparedCode PrepareFind(size_t /*hashCode*/,

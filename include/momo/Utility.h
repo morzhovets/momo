@@ -96,6 +96,10 @@ namespace internal
 	using ConstLike = std::conditional_t<std::is_const_v<std::remove_reference_t<RSrcObject>>,
 		const Object, Object>;
 
+	struct Empty
+	{
+	};
+
 	template<size_t size>
 	struct UIntSelector;
 
