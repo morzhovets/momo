@@ -391,7 +391,7 @@ public:
 	{
 	}
 
-	consteval explicit DataColumn(size_t offset, const char* name) noexcept
+	consteval explicit DataColumn(size_t offset, const char* name = "") noexcept
 		requires (hasOffset && std::is_same_v<Code, uint64_t>)
 		: DataColumn(internal::HashMixer::Mix64(static_cast<uint64_t>(offset)), offset, name)
 	{
@@ -542,6 +542,11 @@ public:
 		return mName;
 	}
 
+	bool IsEqual(const DataColumnInfo& columnInfo) const noexcept
+	{
+		return mCode == columnInfo.mCode;
+	}
+
 	template<internal::conceptDataPtrVisitor<const void, DataColumnInfo> PtrVisitor>
 	void Visit(const void* item, FastCopyableFunctor<PtrVisitor> ptrVisitor) const
 	{
@@ -606,6 +611,11 @@ public:
 	size_t GetStaticOffset() const noexcept
 	{
 		return mOffset;
+	}
+
+	bool IsEqual(const DataColumnInfoNative& columnInfo) const noexcept
+	{
+		return mOffset == columnInfo.mOffset;
 	}
 
 	template<internal::conceptDataPtrVisitor<const void, DataColumnInfoNative> PtrVisitor>
