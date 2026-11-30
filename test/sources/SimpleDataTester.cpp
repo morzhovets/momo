@@ -152,7 +152,7 @@ public:
 		typedef typename Table::ConstIterator ConstIterator;
 		typedef typename Table::ColumnList::ColumnInfo ColumnInfo;
 
-		constexpr bool native = std::is_member_object_pointer_v<IntCol>;
+		constexpr bool native = std::is_member_object_pointer<IntCol>::value;
 
 		constexpr size_t count = 1024;
 		constexpr size_t count2 = 12;
