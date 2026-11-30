@@ -14,7 +14,6 @@
     MOMO_DATA_COLUMN_STRING
 
   namespace momo:
-    enum class DataColumnCodeOffset
     class DataEquality
     class DataAssignment
     struct DataStructDefault
@@ -41,21 +40,17 @@
 #endif
 
 #define MOMO_DATA_COLUMN_STRUCT(Struct, name) \
-	constexpr momo::DataColumn<decltype(std::declval<Struct>().name), Struct, momo::DataColumnCodeOffset> \
-		name{momo::DataColumnCodeOffset(offsetof(Struct, name)), #Struct "." #name}
+	constexpr momo::DataColumn<decltype(std::declval<Struct>().name), Struct> \
+		name{offsetof(Struct, name), #Struct "." #name}
 
 #define MOMO_DATA_COLUMN_STRING_TAG(Tag, Type, name) \
-	constexpr momo::DataColumn<Type, Tag, uint64_t> name{#name}
+	constexpr momo::DataColumn<Type, Tag> name{#name}
 
 #define MOMO_DATA_COLUMN_STRING(Type, name) \
 	MOMO_DATA_COLUMN_STRING_TAG(momo::DataStructDefault<>, Type, name)
 
 namespace momo
 {
-
-enum class DataColumnCodeOffset : size_t
-{
-};
 
 namespace internal
 {
@@ -106,17 +101,10 @@ namespace internal
 	{
 	};
 
-	template<typename Struct,
-		bool isStructWithMembers = std::is_class<Struct>::value && !std::is_empty<Struct>::value>
-	struct DataColumnCodeSelector
-	{
-		typedef uint64_t Code;
-	};
-
 	template<typename Struct>
-	struct DataColumnCodeSelector<Struct, true>
+	struct IsStructWithMembers
+		: public BoolConstant<std::is_class<Struct>::value && !std::is_empty<Struct>::value>
 	{
-		typedef DataColumnCodeOffset Code;
 	};
 
 	template<typename TColumn>
@@ -131,12 +119,11 @@ namespace internal
 		typedef TItem Item;	//?
 	};
 
-	template<typename TStruct, typename TCode>
+	template<typename TStruct>
 	class DataColumnInfoBase
 	{
 	public:
 		typedef TStruct Struct;
-		typedef TCode Code;
 
 	private:
 		template<typename Struct,
@@ -158,11 +145,6 @@ namespace internal
 		typedef typename VisitableItemsSelector<Struct>::VisitableItems VisitableItems;
 
 	public:
-		Code GetCode() const noexcept
-		{
-			return mCode;
-		}
-
 #ifndef MOMO_DISABLE_TYPE_INFO
 		const std::type_info& GetTypeInfo() const noexcept
 		{
@@ -172,12 +154,11 @@ namespace internal
 
 	protected:
 		template<typename Item>
-		explicit DataColumnInfoBase(Code code, Item*) noexcept
+		explicit DataColumnInfoBase(Item*) noexcept
 #ifndef MOMO_DISABLE_TYPE_INFO
 			: mTypeInfo(typeid(Item))
 #endif
 		{
-			mCode = code;
 		}
 
 		template<typename ColumnInfo, typename QVoid, typename PtrVisitor>
@@ -227,7 +208,6 @@ namespace internal
 		}
 
 	private:
-		Code mCode;
 #ifndef MOMO_DISABLE_TYPE_INFO
 		const std::type_info& mTypeInfo;
 #endif
@@ -414,7 +394,7 @@ struct DataStructDefault
 
 template<typename TItem,
 	typename TStruct = DataStructDefault<>,
-	typename TCode = typename internal::DataColumnCodeSelector<TStruct>::Code>
+	typename TCode = uint64_t>
 class DataColumn : public DataColumn<internal::DataMutable<TItem>, TStruct, TCode>
 {
 public:
@@ -425,17 +405,39 @@ public:
 	typedef DataColumn BaseColumn;
 	typedef DataColumn<internal::DataMutable<Item>, Struct, Code> MutableColumn;
 
-public:
-	constexpr explicit DataColumn(const char* name) noexcept
-		: mCode(internal::StrHasher::GetHashCode64(name)),
-		mName(name)
-	{
-		MOMO_STATIC_ASSERT(std::is_same<Code, uint64_t>::value);
-	}
+private:
+	constexpr static bool hasOffset = internal::IsStructWithMembers<Struct>::value;
 
+public:
+	template<bool hasOffset = DataColumn::hasOffset,
+		internal::EnableIf<!hasOffset, void*> = nullptr>
 	constexpr explicit DataColumn(Code code, const char* name = "") noexcept
 		: mCode(code),
+		mOffset(0),
 		mName(name)
+	{
+	}
+
+	template<bool hasOffset = DataColumn::hasOffset,
+		internal::EnableIf<!hasOffset && std::is_same<Code, uint64_t>::value, void*> = nullptr>
+	constexpr explicit DataColumn(const char* name) noexcept
+		: DataColumn(internal::StrHasher::GetHashCode64(name), name)
+	{
+	}
+
+	template<bool hasOffset = DataColumn::hasOffset,
+		internal::EnableIf<hasOffset, void*> = nullptr>
+	constexpr explicit DataColumn(Code code, size_t offset, const char* name = "") noexcept
+		: mCode(code),
+		mOffset(offset),
+		mName(name)
+	{
+	}
+
+	template<bool hasOffset = DataColumn::hasOffset,
+		internal::EnableIf<hasOffset && std::is_same<Code, uint64_t>::value, void*> = nullptr>
+	constexpr explicit DataColumn(size_t offset, const char* name = "") noexcept
+		: DataColumn(static_cast<uint64_t>(offset), offset, name)	//?
 	{
 	}
 
@@ -453,6 +455,12 @@ public:
 	constexpr Code GetCode() const noexcept
 	{
 		return mCode;
+	}
+
+	constexpr size_t GetOffset() const noexcept
+	{
+		MOMO_STATIC_ASSERT(hasOffset);
+		return mOffset;
 	}
 
 	constexpr const char* GetName() const noexcept
@@ -483,6 +491,7 @@ public:
 
 private:
 	Code mCode;
+	size_t mOffset;	// [[no_unique_address]]
 	const char* mName;
 };
 
@@ -518,28 +527,32 @@ protected:
 };
 
 template<typename TStruct = DataStructDefault<>,	//?
-	typename TCode = typename internal::DataColumnCodeSelector<TStruct>::Code>
-class DataColumnInfo : public internal::DataColumnInfoBase<TStruct, TCode>
+	typename TCode = uint64_t>
+class DataColumnInfo : public internal::DataColumnInfoBase<TStruct>
 {
 private:
-	typedef internal::DataColumnInfoBase<TStruct, TCode> ColumnInfoBase;
+	typedef internal::DataColumnInfoBase<TStruct> ColumnInfoBase;
 
 public:
 	using typename ColumnInfoBase::Struct;
-	using typename ColumnInfoBase::Code;
+
+	typedef TCode Code;
 
 	template<typename Item>
 	using Column = DataColumn<Item, Struct, Code>;
 
+private:
+	constexpr static bool hasOffset = internal::IsStructWithMembers<Struct>::value;
+
 public:
 	template<typename Item>
 	DataColumnInfo(const Column<Item>& column) noexcept
-		: ColumnInfoBase(GetCode(column), static_cast<Item*>(nullptr)),
+		: ColumnInfoBase(static_cast<Item*>(nullptr)),
+		mCode(GetCode(column)),
+		mOffset(pvGetStaticOffset(column)),
 		mName(column.GetName())
 	{
 	}
-
-	using ColumnInfoBase::GetCode;
 
 	template<typename Item>
 	static Code GetCode(const Column<Item>& column) noexcept
@@ -547,9 +560,32 @@ public:
 		return column.GetCode();
 	}
 
+	template<typename Item>
+	static size_t GetStaticOffset(const Column<Item>& column) noexcept
+	{
+		MOMO_STATIC_ASSERT(hasOffset);
+		return pvGetStaticOffset(column);
+	}
+
+	Code GetCode() const noexcept
+	{
+		return mCode;
+	}
+
+	size_t GetStaticOffset() const noexcept
+	{
+		MOMO_STATIC_ASSERT(hasOffset);
+		return mOffset;
+	}
+
 	const char* GetName() const noexcept
 	{
 		return mName;
+	}
+
+	bool IsEqual(const DataColumnInfo& columnInfo) const noexcept
+	{
+		return mCode == columnInfo.mCode;
 	}
 
 	template<typename PtrVisitor>
@@ -579,20 +615,37 @@ public:
 	}
 
 private:
+	template<typename Item,
+		bool hasOffset = DataColumnInfo::hasOffset>
+	static internal::EnableIf<hasOffset,
+	size_t> pvGetStaticOffset(const Column<Item>& column) noexcept
+	{
+		return column.GetOffset();
+	}
+
+	template<typename Item,
+		bool hasOffset = DataColumnInfo::hasOffset>
+	static internal::EnableIf<!hasOffset,
+	size_t> pvGetStaticOffset(const Column<Item>& /*column*/) noexcept
+	{
+		return 0;
+	}
+
+private:
+	Code mCode;
+	size_t mOffset;	// [[no_unique_address]]
 	const char* mName;
 };
 
 template<typename TStruct>
-class DataColumnInfoNative : public internal::DataColumnInfoBase<TStruct, DataColumnCodeOffset>
+class DataColumnInfoNative : public internal::DataColumnInfoBase<TStruct>
 {
 private:
-	typedef internal::DataColumnInfoBase<TStruct, DataColumnCodeOffset> ColumnInfoBase;
+	typedef internal::DataColumnInfoBase<TStruct> ColumnInfoBase;
 
 public:
 	typedef TStruct Struct;
 	//using typename ColumnInfoBase::Struct;	// vs2017
-
-	using typename ColumnInfoBase::Code;
 
 	template<typename Item>
 	using Column = Item Struct::*;
@@ -600,19 +653,28 @@ public:
 public:
 	template<typename Item>
 	DataColumnInfoNative(const Column<Item>& column) noexcept
-		: ColumnInfoBase(GetCode(column), static_cast<Item*>(nullptr))
+		: ColumnInfoBase(static_cast<Item*>(nullptr)),
+		mOffset(GetStaticOffset(column))
 	{
 	}
 
-	using ColumnInfoBase::GetCode;
-
 	template<typename Item>
-	static Code GetCode(const Column<Item>& column) noexcept
+	static size_t GetStaticOffset(const Column<Item>& column) noexcept
 	{
 		static Struct staticStruct;	//?
-		return static_cast<Code>(
+		return static_cast<size_t>(
 			internal::PtrCaster::ToBytePtr(std::addressof(staticStruct.*column))
 			- internal::PtrCaster::ToBytePtr(std::addressof(staticStruct)));
+	}
+
+	size_t GetStaticOffset() const noexcept
+	{
+		return mOffset;
+	}
+
+	bool IsEqual(const DataColumnInfoNative& columnInfo) const noexcept
+	{
+		return mOffset == columnInfo.mOffset;
 	}
 
 	template<typename PtrVisitor>
@@ -640,6 +702,9 @@ public:
 	{
 		return DataAssignment<Column<Item>, ItemArg>(column, std::forward<ItemArg>(itemArg));
 	}
+
+private:
+	size_t mOffset;
 };
 
 template<bool tKeepRowNumber = false>
@@ -679,7 +744,14 @@ public:
 
 	typedef typename ColumnInfo::Code ColumnCode;
 
-	typedef HashTraitsOpen<ColumnCode> ColumnCodeHashTraits;
+	class ColumnCodeHashTraits : public HashTraitsOpen<ColumnCode>
+	{
+	public:
+		size_t GetHashCode(ColumnCode key) const noexcept
+		{
+			return static_cast<size_t>(key);
+		}
+	};
 
 	typedef uint32_t Addend;
 
@@ -1393,7 +1465,7 @@ public:
 
 	typedef Struct Raw;
 
-	MOMO_STATIC_ASSERT(std::is_class<Struct>::value && !std::is_empty<Struct>::value);
+	MOMO_STATIC_ASSERT(internal::IsStructWithMembers<Struct>::value);
 
 private:
 	typedef internal::ObjectManager<Raw, MemManager> RawManager;
@@ -1402,9 +1474,6 @@ private:
 
 	typedef std::array<internal::BitMath::Word,
 		internal::BitMath::GetWordCount(sizeof(Struct))> MutableOffsets;
-
-	typedef typename ColumnInfo::Code ColumnCode;
-	MOMO_STATIC_ASSERT(std::is_same<DataColumnCodeOffset, ColumnCode>::value);
 
 public:
 	explicit DataColumnListStatic(MemManager memManager = MemManager())
@@ -1491,7 +1560,7 @@ public:
 		typename Item>
 	MOMO_FORCEINLINE size_t GetOffset(const Column<Item>& column) const noexcept
 	{
-		return pvGetOffset(ColumnInfo::GetCode(column));
+		return ColumnInfo::GetStaticOffset(column);
 	}
 
 	template<typename Item>
@@ -1523,7 +1592,7 @@ public:
 	bool Contains(const ColumnInfo& columnInfo, size_t* resOffset = nullptr) const noexcept
 	{
 		if (resOffset != nullptr)
-			*resOffset = pvGetOffset(columnInfo.GetCode());
+			*resOffset = columnInfo.GetStaticOffset();
 		return true;
 	}
 
@@ -1560,13 +1629,6 @@ private:
 	{
 	}
 
-	MOMO_FORCEINLINE size_t pvGetOffset(ColumnCode columnCode) const noexcept
-	{
-		size_t offset = static_cast<size_t>(columnCode);	//?
-		MOMO_ASSERT(offset < sizeof(Struct));
-		return offset;
-	}
-
 	template<typename Item, typename... Items>
 	void pvAddColumns(const Column<Item>& column, const Column<Items>&... columns) noexcept
 	{
@@ -1584,7 +1646,7 @@ private:
 		if (mColumns.IsEmpty())
 			MOMO_THROW(std::logic_error("Not prepared for visitors"));
 		for (const ColumnInfo& columnInfo : mColumns)
-			columnInfo.Visit(pvGetBytePtr(raw, pvGetOffset(columnInfo.GetCode())), ptrVisitor);
+			columnInfo.Visit(pvGetBytePtr(raw, columnInfo.GetStaticOffset()), ptrVisitor);
 	}
 
 	template<typename QRaw>

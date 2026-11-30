@@ -14,8 +14,7 @@
 
 #ifdef TEST_SIMPLE_DATA
 
-#include "DataTester.h"
-
+#include "../../include/momo/DataTable.h"
 #include "../../include/momo/MemManagerDict.h"
 
 #include <string>
@@ -72,7 +71,7 @@ public:
 			columnList.SetMutable(&Struct::dblStruct);
 			columnList.PrepareForVisitors(&Struct::intStruct, &Struct::dblStruct, &Struct::strStruct);
 			momo::DataTable<DataColumnList> table(std::move(columnList));
-			TestData<false, true>(table, &Struct::intStruct, &Struct::dblStruct, &Struct::strStruct);
+			TestData<false>(table, &Struct::intStruct, &Struct::dblStruct, &Struct::strStruct);
 			std::cout << "ok" << std::endl;
 		}
 
@@ -142,8 +141,7 @@ public:
 		}
 	}
 
-	template<bool dynamic, bool native = false,
-		typename Table, typename IntCol, typename DblCol, typename StrCol>
+	template<bool dynamic, typename Table, typename IntCol, typename DblCol, typename StrCol>
 	static void TestData(Table& table,
 		const IntCol& intCol, const DblCol& dblCol, const StrCol& strCol)
 	{
@@ -153,6 +151,8 @@ public:
 		typedef typename Table::Selection Selection;
 		typedef typename Table::ConstIterator ConstIterator;
 		typedef typename Table::ColumnList::ColumnInfo ColumnInfo;
+
+		constexpr bool native = std::is_member_object_pointer_v<IntCol>;
 
 		constexpr size_t count = 1024;
 		constexpr size_t count2 = 12;
@@ -190,7 +190,7 @@ public:
 
 			auto voidVisitor = [i, &intCol] (void* item, ColumnInfo columnInfo)
 			{
-				if (columnInfo.GetCode() == ColumnInfo::GetCode(intCol))
+				if (columnInfo.IsEqual(intCol))
 					*static_cast<int*>(item) = static_cast<int>(i);
 			};
 			row.VisitPointers(voidVisitor);
