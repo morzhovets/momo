@@ -118,7 +118,7 @@
 #if defined(TEST_MSVC) && 1950 < _MSC_VER && _MSC_VER <= 1952
 # undef TEST_SIMPLE_DATA	// Internal compiler error
 #endif
-#if defined(__INTEL_LLVM_COMPILER) && __INTEL_LLVM_COMPILER == 20260200 && !defined(TEST_DEBUG)
+#if defined(__INTEL_LLVM_COMPILER) && __INTEL_LLVM_COMPILER / 10000 == 2026 && !defined(TEST_DEBUG)
 # undef TEST_LIBCXX_ARRAY	// libcxx20_array_5_spec_asan_throw
 # undef TEST_LIBCXX_TREE_MAP	// libcxx20_tree_map_modifiers_insert_range
 #endif
