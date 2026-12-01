@@ -401,7 +401,7 @@ namespace internal
 			template<typename... Items>
 			static size_t GetHashCode(const OffsetItemTuple<Items...>& key)
 			{
-				return pvGetHashCode<0>(key);
+				return MixHashCode(pvGetHashCode<0>(key));
 			}
 
 			template<typename Item>
@@ -433,6 +433,18 @@ namespace internal
 					mOffsets.GetItems());
 			}
 
+			template<typename Item>
+			static void AccumulateHashCode(size_t& hashCode, const Item& item, size_t offset)
+			{
+				hashCode += DataTraits::GetHashCode(item, offset);
+			}
+
+			static size_t MixHashCode(size_t hashCode) noexcept
+			{
+				return hashCode;
+				//return DataTraits::HashBucket::MixHashCode(hashCode);
+			}
+
 		private:
 			template<size_t index, typename... Items>
 			static EnableIf<(index < sizeof...(Items)),
@@ -441,7 +453,7 @@ namespace internal
 				const auto& pair = std::get<index>(key);
 				const auto& item = pair.second;
 				size_t hashCode = pvGetHashCode<index + 1>(key);
-				DataTraits::AccumulateHashCode(hashCode, item, pair.first);
+				AccumulateHashCode(hashCode, item, pair.first);
 				return hashCode;
 			}
 
@@ -1257,11 +1269,11 @@ namespace internal
 			if (index != Index::empty)
 				return index;
 			auto rawHasher = [] (Raw* key, const size_t* offsets)
-				{ return pvGetHashCode<void, Items...>(key, offsets); };
+				{ return HashTraits::MixHashCode(pvGetHashCode<void, Items...>(key, offsets)); };
 			auto rawEqualComp = [] (Raw* key1, Raw* key2, const size_t* offsets)
 				{ return pvIsEqual<void, Items...>(key1, key2, offsets); };
 			auto updatedRawHasher = [] (const UpdatedRaw<>& key, const size_t* offsets)
-				{ return pvGetHashCode<void, Items...>(key, offsets); };
+				{ return HashTraits::MixHashCode(pvGetHashCode<void, Items...>(key, offsets)); };
 			auto updatedRawEqualComp = [] (const UpdatedRaw<>& key1, Raw* key2, const size_t* offsets)
 				{ return pvIsEqual<void, Items...>(key1, key2, offsets); };
 			const MemManagerPtr& memManagerPtr = hashes.GetMemManager();
@@ -1310,7 +1322,7 @@ namespace internal
 			size_t offset = *offsets;
 			const Item& item = ColumnList::template GetByOffset<const Item>(key, offset);
 			size_t hashCode = pvGetHashCode<void, Items...>(key, offsets + 1);
-			DataTraits::AccumulateHashCode(hashCode, item, offset);
+			HashTraits::AccumulateHashCode(hashCode, item, offset);
 			return hashCode;
 		}
 
@@ -1328,7 +1340,7 @@ namespace internal
 				? ColumnList::template GetByOffset<const Item>(key.raw, offset)
 				: *static_cast<const Item*>(key.item);
 			size_t hashCode = pvGetHashCode<void, Items...>(key, offsets + 1);
-			DataTraits::AccumulateHashCode(hashCode, item, offset);
+			HashTraits::AccumulateHashCode(hashCode, item, offset);
 			return hashCode;
 		}
 

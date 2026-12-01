@@ -71,6 +71,18 @@ namespace internal
 		constexpr static uint64_t maskHalf64 = (uint64_t{1} << 32) - 1;
 
 	public:
+		template<bool doXorShift, typename UInt>
+		static size_t MixFast(size_t hashCode, UInt mult) noexcept
+		{
+			uint64_t hashCode64 = hashCode;
+			if MOMO_CONSTEXPR_IF (doXorShift && sizeof(size_t) == 8)
+				hashCode64 ^= hashCode64 >> 31;
+			hashCode64 *= mult;
+			if MOMO_CONSTEXPR_IF (doXorShift && sizeof(size_t) == 4)
+				hashCode64 ^= hashCode64 >> 32;
+			return static_cast<size_t>(hashCode64);
+		}
+
 		static constexpr uint64_t MixConst64(uint64_t hashCode64) noexcept
 		{
 			return pvXorShift64(pvMult64(pvXorShift64(pvMult64(pvXorShift64(

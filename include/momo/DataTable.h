@@ -40,9 +40,13 @@ public:
 
 public:
 	template<typename Item>
-	static void AccumulateHashCode(size_t& hashCode, const Item& item, size_t /*offset*/)
+	static size_t GetHashCode(const Item& item, size_t offset)
 	{
-		hashCode += HashCoder<Item>()(item);
+		uint64_t mult64 = static_cast<uint64_t>(offset + 1) * 2 * internal::HashMixer::mixMult64;
+		mult64 ^= mult64 >> 32;
+		mult64 |= 1;
+		size_t hashCode = HashCoder<Item>()(item);
+		return internal::HashMixer::MixFast<true>(hashCode, static_cast<size_t>(mult64));
 	}
 
 	template<typename Item>
