@@ -9,8 +9,6 @@
   momo/HashTraits.h
 
   namespace momo:
-    struct IsFastNothrowHashable
-    struct HashCoder
     class HashBucketDefault
     class HashBucketOpenDefault
     class HashTraits
@@ -22,6 +20,7 @@
 #ifndef MOMO_INCLUDE_GUARD_HASH_TRAITS
 #define MOMO_INCLUDE_GUARD_HASH_TRAITS
 
+#include "KeyUtility.h"
 #include "details/HashBucketLimP4.h"
 #include "details/HashBucketOpen2N2.h"
 #include "details/HashBucketOpen8.h"
@@ -71,35 +70,6 @@ namespace internal
 	{
 	};
 }
-
-template<typename Key>
-struct IsFastNothrowHashable : public internal::BoolConstant<MOMO_IS_FAST_NOTHROW_HASHABLE(Key)>
-{
-};
-
-template<typename Key,
-	typename Result = size_t>
-struct HashCoder : private std::hash<Key>
-{
-	Result operator()(const Key& key) const
-		noexcept(noexcept(std::declval<const std::hash<Key>&>()(key))
-			|| IsFastNothrowHashable<Key>::value)	// c++14
-	{
-		return static_cast<Result>(std::hash<Key>::operator()(key));
-	}
-};
-
-#ifdef MOMO_HASH_CODER
-template<typename Key>
-struct HashCoder<Key, decltype(MOMO_HASH_CODER(std::declval<const Key&>()))>
-{
-	decltype(MOMO_HASH_CODER(std::declval<const Key&>())) operator()(const Key& key) const
-		noexcept(noexcept(MOMO_HASH_CODER(key)) || IsFastNothrowHashable<Key>::value)
-	{
-		return MOMO_HASH_CODER(key);
-	}
-};
-#endif
 
 typedef MOMO_DEFAULT_HASH_BUCKET HashBucketDefault;
 

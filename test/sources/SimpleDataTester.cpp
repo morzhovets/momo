@@ -42,7 +42,7 @@ namespace
 	MOMO_DATA_COLUMN_STRING_TAG(BaseStruct, double, dblString);
 	MOMO_DATA_COLUMN_STRING_TAG(BaseStruct, std::string, strString);
 
-	MOMO_STATIC_ASSERT(intString.GetCode() == 573803409989158255ull);
+	MOMO_STATIC_ASSERT(intString.GetCode() == 0xC0BDA67533F028BBull);
 }
 
 class SimpleDataTester

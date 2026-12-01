@@ -19,6 +19,7 @@
 #ifndef MOMO_INCLUDE_GUARD_TREE_TRAITS
 #define MOMO_INCLUDE_GUARD_TREE_TRAITS
 
+#include "KeyUtility.h"
 #include "details/TreeNode.h"
 
 namespace momo
@@ -52,11 +53,6 @@ namespace internal
 	{
 	};
 }
-
-template<typename Key>
-struct IsFastComparable : public internal::BoolConstant<MOMO_IS_FAST_COMPARABLE(Key)>
-{
-};
 
 typedef MOMO_DEFAULT_TREE_NODE TreeNodeDefault;
 
@@ -147,7 +143,7 @@ public:
 	}
 
 private:
-	/*[[no_unique_address]]*/ LessComparer mLessComparer;
+	LessComparer mLessComparer;	// [[no_unique_address]]
 };
 
 } // namespace momo

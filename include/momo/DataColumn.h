@@ -54,48 +54,6 @@ namespace momo
 
 namespace internal
 {
-	class StrHasher
-	{
-	private:
-		constexpr static uint64_t fnvBasis64 = 14695981039346656037ull;
-		constexpr static uint64_t fnvPrime64 = 1099511628211ull;
-		constexpr static uint64_t mask32 = (uint64_t{1} << 32) - 1;
-
-	public:
-		// Fowler-Noll-Vo hash function (1a)
-		static constexpr uint64_t GetHashCode64(const char* str) noexcept
-		{
-#if MOMO_CONSTEXPR_VERSION < 201304L	// c++11
-			return pvGetHashCode(str, fnvBasis64);
-#else
-			uint64_t hashCode = fnvBasis64;
-			for (const char* p = str; *p != '\0'; ++p)
-				hashCode = pvAccumulate(hashCode, *p);
-			return hashCode;
-#endif
-		}
-
-	private:
-		static constexpr uint64_t pvGetHashCode(const char* str, uint64_t hashCode) noexcept
-		{
-			return (*str == '\0') ? hashCode : pvGetHashCode(str + 1, pvAccumulate(hashCode, *str));
-		}
-
-		static constexpr uint64_t pvAccumulate(uint64_t hashCode, char c) noexcept
-		{
-			return pvMult(hashCode ^ uint64_t{static_cast<unsigned char>(c)}, fnvPrime64);
-		}
-
-		static constexpr uint64_t pvMult(uint64_t value1, uint64_t value2) noexcept
-		{
-			// Avoid C4307 (integral constant overflow) for _MSC_VER < 1939
-			return (((value1 & mask32) * (value2 & mask32)) & mask32)
-				+ (((value1 & mask32) * (value2 >> 32)
-					+ (value1 >> 32) * (value2 & mask32)
-					+ (((value1 & mask32) * (value2 & mask32)) >> 32)) << 32);
-		}
-	};
-
 	template<typename Item>
 	struct DataMutable
 	{
@@ -421,7 +379,7 @@ public:
 	template<bool hasOffset = DataColumn::hasOffset,
 		internal::EnableIf<!hasOffset && std::is_same<Code, uint64_t>::value, void*> = nullptr>
 	constexpr explicit DataColumn(const char* name) noexcept
-		: DataColumn(internal::StrHasher::GetHashCode64(name), name)
+		: DataColumn(internal::HashMixer::GetHashCodeConst64(name), name)
 	{
 	}
 
@@ -437,7 +395,7 @@ public:
 	template<bool hasOffset = DataColumn::hasOffset,
 		internal::EnableIf<hasOffset && std::is_same<Code, uint64_t>::value, void*> = nullptr>
 	constexpr explicit DataColumn(size_t offset, const char* name = "") noexcept
-		: DataColumn(static_cast<uint64_t>(offset), offset, name)	//?
+		: DataColumn(internal::HashMixer::MixConst64(static_cast<uint64_t>(offset)), offset, name)
 	{
 	}
 
