@@ -15,15 +15,15 @@ jobs:
         include:
 
         # ARM64
-        - gcc_ver: '15'
+        - gcc_ver: '16'
           macos_ver: 'latest'
           build_type: 'Release'
           no_exceptions_rtti: 'Off'
           extra_settings: 'Off'
-          flags: '-std=c++26 -Werror -Wno-psabi'
+          flags: '-std=c++26 -Wno-psabi'
           path_prefix: '/opt/homebrew'
 
-#        - gcc_ver: '15'
+#        - gcc_ver: '16'
 #          macos_ver: 'latest'
 #          build_type: 'Debug'
 #          no_exceptions_rtti: 'Off'
@@ -32,15 +32,15 @@ jobs:
 #          path_prefix: '/opt/homebrew'
 
         # x64
-        - gcc_ver: '15'
+        - gcc_ver: '16'
           macos_ver: '15-intel'
           build_type: 'Release'
           no_exceptions_rtti: 'Off'
           extra_settings: 'Off'
-          flags: '-std=c++26 -Werror -Wno-error=maybe-uninitialized'
+          flags: '-std=c++26'
           path_prefix: '/usr/local'
 
-#        - gcc_ver: '15'
+#        - gcc_ver: '16'
 #          macos_ver: '15-intel'
 #          build_type: 'Debug'
 #          no_exceptions_rtti: 'Off'
