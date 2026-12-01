@@ -46,7 +46,7 @@ public:
 	template<typename Item>
 	static size_t GetHashCode(const Item& item, size_t offset)
 	{
-		uint64_t mult64 = uint64_t{offset + 1} * 2 * internal::HashMixer::mult64;
+		uint64_t mult64 = static_cast<uint64_t>(offset + 1) * 2 * internal::HashMixer::mixMult64;
 		mult64 ^= mult64 >> 32;
 		mult64 |= 1;
 		size_t hashCode = HashCoder<Item>()(item);

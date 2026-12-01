@@ -379,7 +379,7 @@ public:
 
 	consteval explicit DataColumn(const char* name) noexcept
 		requires (!hasOffset && std::is_same_v<Code, uint64_t>)
-		: DataColumn(internal::StrHasher::GetHashCode64(name), name)
+		: DataColumn(internal::HashMixer::GetHashCodeConst64(name), name)
 	{
 	}
 
@@ -393,7 +393,7 @@ public:
 
 	consteval explicit DataColumn(size_t offset, const char* name = "") noexcept
 		requires (hasOffset && std::is_same_v<Code, uint64_t>)
-		: DataColumn(internal::HashMixer::Mix64(static_cast<uint64_t>(offset)), offset, name)
+		: DataColumn(internal::HashMixer::MixConst64(static_cast<uint64_t>(offset)), offset, name)
 	{
 	}
 

@@ -98,7 +98,7 @@ namespace internal
 	{
 	public:
 		// Constant from https://jonkagstrom.com/mx3/mx3_rev2.html
-		constexpr static uint64_t mult64 = 0x0E9846AF9B1A615Dull;
+		constexpr static uint64_t mixMult64 = 0x0E9846AF9B1A615Dull;
 
 	public:
 		template<bool doXorShift = (sizeof(size_t) == 4)>
@@ -130,27 +130,23 @@ namespace internal
 			return static_cast<size_t>(hashCode64);
 		}
 
-		static constexpr uint64_t Mix64(uint64_t hashCode64) noexcept
+		static consteval uint64_t MixConst64(uint64_t hashCode64) noexcept
 		{
 			hashCode64 ^= hashCode64 >> 32;
-			hashCode64 *= mult64;
+			hashCode64 *= mixMult64;
 			hashCode64 ^= hashCode64 >> 32;
-			hashCode64 *= mult64;
+			hashCode64 *= mixMult64;
 			hashCode64 ^= hashCode64 >> 28;
 			return hashCode64;
 		}
-	};
 
-	class StrHasher
-	{
-	public:
-		static consteval uint64_t GetHashCode64(const char* str) noexcept
+		static consteval uint64_t GetHashCodeConst64(const char* str) noexcept
 		{
 			// Fowler-Noll-Vo hash function (1a)
 			uint64_t hashCode64 = 0xCBF29CE484222325ull;
 			for (const char* p = str; *p != '\0'; ++p)
 				hashCode64 = (hashCode64 ^ uint64_t{static_cast<unsigned char>(*p)}) * 0x100000001B3ull;
-			return HashMixer::Mix64(hashCode64);
+			return MixConst64(hashCode64);
 		}
 	};
 }
