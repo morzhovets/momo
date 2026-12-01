@@ -365,34 +365,34 @@ public:
 	typedef DataColumn<internal::DataMutable<Item>, Struct, Code> MutableColumn;
 
 private:
-	constexpr static bool hasOffset = conceptDataStructWithMembers<Struct>;
+	constexpr static bool hasStaticOffset = conceptDataStructWithMembers<Struct>;
 
-	typedef std::conditional_t<hasOffset, size_t, internal::Empty> Offset;
+	typedef std::conditional_t<hasStaticOffset, size_t, internal::Empty> StaticOffset;
 
 public:
 	consteval explicit DataColumn(Code code, const char* name = "") noexcept
-		requires (!hasOffset)
+		requires (!hasStaticOffset)
 		: mCode(code),
 		mName(name)
 	{
 	}
 
 	consteval explicit DataColumn(const char* name) noexcept
-		requires (!hasOffset && std::is_same_v<Code, uint64_t>)
+		requires (!hasStaticOffset && std::is_same_v<Code, uint64_t>)
 		: DataColumn(internal::HashMixer::GetHashCodeConst64(name), name)
 	{
 	}
 
 	consteval explicit DataColumn(Code code, size_t offset, const char* name = "") noexcept
-		requires (hasOffset)
+		requires (hasStaticOffset)
 		: mCode(code),
-		mOffset(offset),
+		mStaticOffset(offset),
 		mName(name)
 	{
 	}
 
 	consteval explicit DataColumn(size_t offset, const char* name = "") noexcept
-		requires (hasOffset && std::is_same_v<Code, uint64_t>)
+		requires (hasStaticOffset && std::is_same_v<Code, uint64_t>)
 		: DataColumn(internal::HashMixer::MixConst64(static_cast<uint64_t>(offset)), offset, name)
 	{
 	}
@@ -413,10 +413,10 @@ public:
 		return mCode;
 	}
 
-	constexpr size_t GetOffset() const noexcept
-		requires (hasOffset)
+	constexpr size_t GetStaticOffset() const noexcept
+		requires (hasStaticOffset)
 	{
-		return mOffset;
+		return mStaticOffset;
 	}
 
 	constexpr const char* GetName() const noexcept
@@ -447,7 +447,7 @@ public:
 
 private:
 	Code mCode;
-	MOMO_NO_UNIQUE_ADDRESS Offset mOffset;
+	MOMO_NO_UNIQUE_ADDRESS StaticOffset mStaticOffset;
 	const char* mName;
 };
 
@@ -498,9 +498,9 @@ public:
 	using Column = DataColumn<Item, Struct, Code>;
 
 private:
-	constexpr static bool hasOffset = conceptDataStructWithMembers<Struct>;
+	constexpr static bool hasStaticOffset = conceptDataStructWithMembers<Struct>;
 
-	typedef std::conditional_t<hasOffset, size_t, internal::Empty> Offset;
+	typedef std::conditional_t<hasStaticOffset, size_t, internal::Empty> StaticOffset;
 
 public:
 	template<typename Item>
@@ -509,8 +509,8 @@ public:
 		mCode(GetCode(column)),
 		mName(column.GetName())
 	{
-		if constexpr (hasOffset)
-			mOffset = GetStaticOffset(column);
+		if constexpr (hasStaticOffset)
+			mStaticOffset = GetStaticOffset(column);
 	}
 
 	template<typename Item>
@@ -521,9 +521,9 @@ public:
 
 	template<typename Item>
 	static size_t GetStaticOffset(const Column<Item>& column) noexcept
-		requires (hasOffset)
+		requires (hasStaticOffset)
 	{
-		return column.GetOffset();
+		return column.GetStaticOffset();
 	}
 
 	Code GetCode() const noexcept
@@ -532,9 +532,9 @@ public:
 	}
 
 	size_t GetStaticOffset() const noexcept
-		requires (hasOffset)
+		requires (hasStaticOffset)
 	{
-		return mOffset;
+		return mStaticOffset;
 	}
 
 	const char* GetName() const noexcept
@@ -575,7 +575,7 @@ public:
 
 private:
 	Code mCode;
-	MOMO_NO_UNIQUE_ADDRESS Offset mOffset;
+	MOMO_NO_UNIQUE_ADDRESS StaticOffset mStaticOffset;
 	const char* mName;
 };
 
@@ -595,7 +595,7 @@ public:
 	template<typename Item>
 	DataColumnInfoNative(const Column<Item>& column) noexcept
 		: ColumnInfoBase(static_cast<Item*>(nullptr)),
-		mOffset(GetStaticOffset(column))
+		mStaticOffset(GetStaticOffset(column))
 	{
 	}
 
@@ -610,12 +610,12 @@ public:
 
 	size_t GetStaticOffset() const noexcept
 	{
-		return mOffset;
+		return mStaticOffset;
 	}
 
 	bool IsEqual(const DataColumnInfoNative& columnInfo) const noexcept
 	{
-		return mOffset == columnInfo.mOffset;
+		return mStaticOffset == columnInfo.mStaticOffset;
 	}
 
 	template<internal::conceptDataPtrVisitor<const void, DataColumnInfoNative> PtrVisitor>
@@ -645,7 +645,7 @@ public:
 	}
 
 private:
-	size_t mOffset;
+	size_t mStaticOffset;
 };
 
 template<bool tKeepRowNumber = false>
