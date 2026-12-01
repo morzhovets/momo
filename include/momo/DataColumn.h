@@ -364,36 +364,36 @@ public:
 	typedef DataColumn<internal::DataMutable<Item>, Struct, Code> MutableColumn;
 
 private:
-	constexpr static bool hasOffset = internal::IsStructWithMembers<Struct>::value;
+	constexpr static bool hasStaticOffset = internal::IsStructWithMembers<Struct>::value;
 
 public:
-	template<bool hasOffset = DataColumn::hasOffset,
-		internal::EnableIf<!hasOffset, void*> = nullptr>
+	template<bool hasStaticOffset = DataColumn::hasStaticOffset,
+		internal::EnableIf<!hasStaticOffset, void*> = nullptr>
 	constexpr explicit DataColumn(Code code, const char* name = "") noexcept
 		: mCode(code),
-		mOffset(0),
+		mStaticOffset(0),
 		mName(name)
 	{
 	}
 
-	template<bool hasOffset = DataColumn::hasOffset,
-		internal::EnableIf<!hasOffset && std::is_same<Code, uint64_t>::value, void*> = nullptr>
+	template<bool hasStaticOffset = DataColumn::hasStaticOffset,
+		internal::EnableIf<!hasStaticOffset && std::is_same<Code, uint64_t>::value, void*> = nullptr>
 	constexpr explicit DataColumn(const char* name) noexcept
 		: DataColumn(internal::HashMixer::GetHashCodeConst64(name), name)
 	{
 	}
 
-	template<bool hasOffset = DataColumn::hasOffset,
-		internal::EnableIf<hasOffset, void*> = nullptr>
+	template<bool hasStaticOffset = DataColumn::hasStaticOffset,
+		internal::EnableIf<hasStaticOffset, void*> = nullptr>
 	constexpr explicit DataColumn(Code code, size_t offset, const char* name = "") noexcept
 		: mCode(code),
-		mOffset(offset),
+		mStaticOffset(offset),
 		mName(name)
 	{
 	}
 
-	template<bool hasOffset = DataColumn::hasOffset,
-		internal::EnableIf<hasOffset && std::is_same<Code, uint64_t>::value, void*> = nullptr>
+	template<bool hasStaticOffset = DataColumn::hasStaticOffset,
+		internal::EnableIf<hasStaticOffset && std::is_same<Code, uint64_t>::value, void*> = nullptr>
 	constexpr explicit DataColumn(size_t offset, const char* name = "") noexcept
 		: DataColumn(internal::HashMixer::MixConst64(static_cast<uint64_t>(offset)), offset, name)
 	{
@@ -415,10 +415,10 @@ public:
 		return mCode;
 	}
 
-	constexpr size_t GetOffset() const noexcept
+	constexpr size_t GetStaticOffset() const noexcept
 	{
-		MOMO_STATIC_ASSERT(hasOffset);
-		return mOffset;
+		MOMO_STATIC_ASSERT(hasStaticOffset);
+		return mStaticOffset;
 	}
 
 	constexpr const char* GetName() const noexcept
@@ -449,7 +449,7 @@ public:
 
 private:
 	Code mCode;
-	size_t mOffset;	// [[no_unique_address]]
+	size_t mStaticOffset;	// [[no_unique_address]]
 	const char* mName;
 };
 
@@ -500,14 +500,14 @@ public:
 	using Column = DataColumn<Item, Struct, Code>;
 
 private:
-	constexpr static bool hasOffset = internal::IsStructWithMembers<Struct>::value;
+	constexpr static bool hasStaticOffset = internal::IsStructWithMembers<Struct>::value;
 
 public:
 	template<typename Item>
 	DataColumnInfo(const Column<Item>& column) noexcept
 		: ColumnInfoBase(static_cast<Item*>(nullptr)),
 		mCode(GetCode(column)),
-		mOffset(pvGetStaticOffset(column)),
+		mStaticOffset(pvGetStaticOffset(column)),
 		mName(column.GetName())
 	{
 	}
@@ -521,7 +521,7 @@ public:
 	template<typename Item>
 	static size_t GetStaticOffset(const Column<Item>& column) noexcept
 	{
-		MOMO_STATIC_ASSERT(hasOffset);
+		MOMO_STATIC_ASSERT(hasStaticOffset);
 		return pvGetStaticOffset(column);
 	}
 
@@ -532,8 +532,8 @@ public:
 
 	size_t GetStaticOffset() const noexcept
 	{
-		MOMO_STATIC_ASSERT(hasOffset);
-		return mOffset;
+		MOMO_STATIC_ASSERT(hasStaticOffset);
+		return mStaticOffset;
 	}
 
 	const char* GetName() const noexcept
@@ -574,16 +574,16 @@ public:
 
 private:
 	template<typename Item,
-		bool hasOffset = DataColumnInfo::hasOffset>
-	static internal::EnableIf<hasOffset,
+		bool hasStaticOffset = DataColumnInfo::hasStaticOffset>
+	static internal::EnableIf<hasStaticOffset,
 	size_t> pvGetStaticOffset(const Column<Item>& column) noexcept
 	{
-		return column.GetOffset();
+		return column.GetStaticOffset();
 	}
 
 	template<typename Item,
-		bool hasOffset = DataColumnInfo::hasOffset>
-	static internal::EnableIf<!hasOffset,
+		bool hasStaticOffset = DataColumnInfo::hasStaticOffset>
+	static internal::EnableIf<!hasStaticOffset,
 	size_t> pvGetStaticOffset(const Column<Item>& /*column*/) noexcept
 	{
 		return 0;
@@ -591,7 +591,7 @@ private:
 
 private:
 	Code mCode;
-	size_t mOffset;	// [[no_unique_address]]
+	size_t mStaticOffset;	// [[no_unique_address]]
 	const char* mName;
 };
 
@@ -612,7 +612,7 @@ public:
 	template<typename Item>
 	DataColumnInfoNative(const Column<Item>& column) noexcept
 		: ColumnInfoBase(static_cast<Item*>(nullptr)),
-		mOffset(GetStaticOffset(column))
+		mStaticOffset(GetStaticOffset(column))
 	{
 	}
 
@@ -627,12 +627,12 @@ public:
 
 	size_t GetStaticOffset() const noexcept
 	{
-		return mOffset;
+		return mStaticOffset;
 	}
 
 	bool IsEqual(const DataColumnInfoNative& columnInfo) const noexcept
 	{
-		return mOffset == columnInfo.mOffset;
+		return mStaticOffset == columnInfo.mStaticOffset;
 	}
 
 	template<typename PtrVisitor>
@@ -662,7 +662,7 @@ public:
 	}
 
 private:
-	size_t mOffset;
+	size_t mStaticOffset;
 };
 
 template<bool tKeepRowNumber = false>
