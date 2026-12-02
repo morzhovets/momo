@@ -27,44 +27,46 @@ namespace momo
 
 namespace internal
 {
-	template<typename TItem>
+	template<size_t tMaxCount = 8>
 	class ListChunker
 	{
 	public:
-		typedef TItem Item;
-
-		constexpr static size_t logItemCount = 3;	//?
+		constexpr static size_t maxCount = tMaxCount;
 
 		typedef std::byte* Chunk;
-		typedef uintptr_t Block;
-		typedef uint64_t State;
+		typedef std::byte* Block;
+		typedef size_t State;
 
 		constexpr static Chunk nullChunk = nullptr;
-		constexpr static Block nullBlock = Const::nullPtr;
+		constexpr static Block nullBlock = nullptr;
 
 	private:
-		constexpr static size_t itemCount = size_t{1} << logItemCount;
-		constexpr static uintptr_t maskIndex = uintptr_t{itemCount - 1};
+		constexpr static size_t chunkAlignment = Const::maxAllocAlignment;
+		static_assert(maxCount <= chunkAlignment);
+		static_assert(maxCount <= sizeof(State) * 8);
 
 	public:
-		template<conceptMemManager MemManager>
-		static Chunk NewChunk(MemManager& memManager)
+		template<typename Item, conceptMemManager MemManager>
+		static Chunk NewChunk(MemManager& memManager, size_t itemCount)
 		{
+			MOMO_ASSERT(itemCount <= maxCount);
 			std::byte* begin = MemManagerProxy<MemManager>::template Allocate<std::byte>(
-				memManager, pvGetChunkSize());
+				memManager, pvGetChunkSize<Item>(itemCount));
 			return pvNewChunk(begin);
 		}
 
-		template<conceptMemManager MemManager>
-		static void DeleteChunk(MemManager& memManager, Chunk chunk) noexcept
+		template<typename Item, conceptMemManager MemManager>
+		static void DeleteChunk(MemManager& memManager, Chunk chunk, size_t itemCount) noexcept
 		{
+			MOMO_ASSERT(itemCount <= maxCount);
 			std::byte* begin = chunk - pvGetChunkHeadSize();
-			MemManagerProxy<MemManager>::Deallocate(memManager, begin, pvGetChunkSize());
+			MemManagerProxy<MemManager>::Deallocate(memManager, begin,
+				pvGetChunkSize<Item>(itemCount));
 		}
 
 		static Block NewBlock(Chunk chunk, size_t blockIndex) noexcept
 		{
-			MOMO_ASSERT(blockIndex < itemCount);
+			MOMO_ASSERT(blockIndex < maxCount);
 			State state = GetState(chunk);
 			//MOMO_ASSERT
 			state += State{1} << blockIndex;
@@ -82,26 +84,33 @@ namespace internal
 			pvSetState(chunk, state);
 		}
 
-		static Item* GetItemPtr(Block block) noexcept
+		//template<typename Item>
+		//static Item* GetItemPtr(Block block) noexcept
+		//{
+		//	return GetItemPtr<Item>(GetChunk(block), GetBlockIndex(block));
+		//}
+
+		template<typename Item>
+		static Item* GetItemPtr(Chunk chunk, size_t blockIndex) noexcept
 		{
-			Chunk chunk = GetChunk(block);
-			size_t blockIndex = GetBlockIndex(block);
+			MOMO_ASSERT(blockIndex < maxCount);
 			return PtrCaster::FromBytePtr<Item>(chunk + blockIndex * sizeof(Item));
 		}
 
 		static Chunk GetChunk(Block block) noexcept
 		{
-			return PtrCaster::FromUInt<std::byte>(block & ~maskIndex);
+			return block - GetBlockIndex(block);
 		}
 
 		static size_t GetBlockIndex(Block block) noexcept
 		{
-			return static_cast<size_t>(block & maskIndex);
+			return static_cast<size_t>(PtrCaster::ToUInt(block)) % chunkAlignment;
 		}
 
 		static Block GetBlock(Chunk chunk, size_t blockIndex) noexcept
 		{
-			return PtrCaster::ToUInt(chunk) | uintptr_t{blockIndex};
+			MOMO_ASSERT(blockIndex < maxCount);
+			return chunk + blockIndex;
 		}
 
 		static State GetState(Chunk chunk) noexcept
@@ -130,20 +139,21 @@ namespace internal
 		}
 
 	private:
-		static consteval size_t pvGetChunkHeadSize() noexcept
+		static constexpr size_t pvGetChunkHeadSize() noexcept
 		{
-			return UIntMath<>::Ceil(sizeof(State) + 2 * sizeof(Chunk),
-				Const::maxAllocAlignment);
+			return UIntMath<>::Ceil(sizeof(State) + 2 * sizeof(Chunk), chunkAlignment);
 		}
 
-		static consteval size_t pvGetChunkSize() noexcept
+		template<typename Item>
+		static size_t pvGetChunkSize(size_t itemCount) noexcept
 		{
-			return pvGetChunkHeadSize() + (sizeof(Item) << logItemCount);
+			return pvGetChunkHeadSize() + itemCount * sizeof(Item);
 		}
 
 		static Chunk pvNewChunk(std::byte* begin) noexcept
 		{
 			Chunk chunk = begin + pvGetChunkHeadSize();
+			MOMO_ASSERT(static_cast<size_t>(PtrCaster::ToUInt(chunk)) % chunkAlignment == 0);
 			pvSetState(chunk, State{0});
 			SetPrevChunk(chunk, nullptr);
 			SetNextChunk(chunk, nullptr);
@@ -185,7 +195,7 @@ namespace internal
 		typedef SemiListIterator<const QItem, Settings> ConstIterator;
 
 	private:
-		typedef typename Settings::template Chunker<std::remove_const_t<QItem>> Chunker;
+		typedef typename Settings::Chunker Chunker;
 		typedef typename Chunker::Chunk Chunk;
 		typedef typename Chunker::Block Block;
 		typedef typename Chunker::State State;	//?
@@ -207,7 +217,7 @@ namespace internal
 			Chunk chunk = Chunker::GetChunk(mBlock);
 			size_t blockIndex = Chunker::GetBlockIndex(mBlock);
 			State state = Chunker::GetState(chunk);
-			State state2 = (state >> (blockIndex + 1)) << (blockIndex + 1);
+			State state2 = state >> (blockIndex + 1) << (blockIndex + 1);
 			if (state2 != State{0})
 			{
 				size_t nextBlockIndex = static_cast<size_t>(std::countr_zero(state2));
@@ -262,7 +272,8 @@ namespace internal
 		Pointer operator->() const
 		{
 			MOMO_CHECK(!ptIsEmpty());
-			return Chunker::GetItemPtr(mBlock);
+			return Chunker::template GetItemPtr<QItem>(
+				Chunker::GetChunk(mBlock), Chunker::GetBlockIndex(mBlock));
 		}
 
 		friend bool operator==(SemiListIterator iter1, SemiListIterator iter2) noexcept
@@ -321,8 +332,7 @@ public:
 	constexpr static CheckMode checkMode = CheckMode::bydefault;
 	//constexpr static bool allowExceptionSuppression = true;
 
-	template<typename Item>
-	using Chunker = internal::ListChunker<Item>;
+	typedef internal::ListChunker<> Chunker;
 };
 
 template<typename TItemTraits,
@@ -342,12 +352,12 @@ public:
 private:
 	typedef internal::MemManagerProxy<MemManager> MemManagerProxy;
 
-	typedef typename Settings::template Chunker<Item> Chunker;
+	typedef typename Settings::Chunker Chunker;
 	typedef typename Chunker::Chunk Chunk;
 	typedef typename Chunker::Block Block;
 	typedef typename Chunker::State State;	//?
 
-	constexpr static size_t chunkItemCount = size_t{1} << Chunker::logItemCount;
+	constexpr static size_t chunkItemCount = internal::UIntMath<>::Min(8, Chunker::maxCount);
 
 	struct ConstIteratorProxy : private ConstIterator
 	{
@@ -369,7 +379,7 @@ public:
 		: mMemManager(std::move(memManager)),
 		mCount(0)
 	{
-		mTailChunk = Chunker::NewChunk(mMemManager);	//?
+		mTailChunk = Chunker::template NewChunk<Item>(mMemManager, 0);
 		mHeadChunk = mTailChunk;
 	}
 
@@ -429,7 +439,7 @@ public:
 		if (mTailChunk != Chunker::nullChunk)
 		{
 			pvDecCount(0);
-			Chunker::DeleteChunk(mMemManager, mTailChunk);
+			Chunker::template DeleteChunk<Item>(mMemManager, mTailChunk, 0);
 		}
 	}
 
@@ -604,7 +614,8 @@ public:
 		Iterator resIter = internal::ProxyConstructor<Iterator>(block);
 		++resIter;
 		Chunk chunk = Chunker::GetChunk(block);
-		ItemTraits::Destroy(mMemManager, *Chunker::GetItemPtr(block));
+		ItemTraits::Destroy(mMemManager,
+			*Chunker::template GetItemPtr<Item>(chunk, Chunker::GetBlockIndex(block)));
 		Chunker::DeleteBlock(block);
 		if (Chunker::GetState(chunk) == State{0})
 		{
@@ -615,7 +626,7 @@ public:
 			Chunker::SetPrevChunk(nextChunk, prevChunk);
 			if (chunk == mHeadChunk)
 				mHeadChunk = nextChunk;
-			Chunker::DeleteChunk(mMemManager, chunk);
+			Chunker::template DeleteChunk<Item>(mMemManager, chunk, chunkItemCount);
 		}
 		--mCount;
 		return resIter;
@@ -755,15 +766,16 @@ private:
 	{
 		Block block = Chunker::NewBlock(chunk, blockIndex);
 		for (internal::Finalizer fin(&Chunker::DeleteBlock, block); fin; fin.Detach())
-			std::move(itemCreator)(Chunker::GetItemPtr(block));
+			std::move(itemCreator)(Chunker::template GetItemPtr<Item>(chunk, blockIndex));
 		++mCount;
 	}
 
 	template<internal::conceptObjectCreator<Item> ItemCreator>
 	Chunk pvAddGrow(size_t blockIndex, FastMovableFunctor<ItemCreator> itemCreator)
 	{
-		Chunk chunk = Chunker::NewChunk(mMemManager);
-		internal::Finalizer fin(&Chunker::template DeleteChunk<MemManager>, mMemManager, chunk);
+		Chunk chunk = Chunker::template NewChunk<Item>(mMemManager, chunkItemCount);
+		internal::Finalizer fin(&Chunker::template DeleteChunk<Item, MemManager>,
+			mMemManager, chunk, chunkItemCount);
 		pvAddNogrow(chunk, blockIndex, std::move(itemCreator));
 		fin.Detach();
 		return chunk;
