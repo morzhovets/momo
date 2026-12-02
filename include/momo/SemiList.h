@@ -376,11 +376,11 @@ public:
 	}
 
 	explicit SemiListCore(MemManager memManager)
-		: mMemManager(std::move(memManager)),
-		mCount(0)
+		: mCount(0)
 	{
-		mTailChunk = Chunker::template NewChunk<Item>(mMemManager, 0);
+		mTailChunk = Chunker::template NewChunk<MemManager>(memManager, 1);
 		mHeadChunk = mTailChunk;
+		std::construct_at(pvGetMemManagerPtr(), std::move(memManager));
 	}
 
 	explicit SemiListCore(size_t count, MemManager memManager = MemManager())
@@ -417,8 +417,7 @@ public:
 	}
 
 	SemiListCore(SemiListCore&& list) noexcept
-		: mMemManager(std::move(list.mMemManager)),
-		mHeadChunk(std::exchange(list.mHeadChunk, Chunker::nullChunk)),
+		: mHeadChunk(std::exchange(list.mHeadChunk, Chunker::nullChunk)),
 		mTailChunk(std::exchange(list.mTailChunk, Chunker::nullChunk)),
 		mCount(std::exchange(list.mCount, 0))
 	{
@@ -439,7 +438,10 @@ public:
 		if (mTailChunk != Chunker::nullChunk)
 		{
 			pvDecCount(0);
-			Chunker::template DeleteChunk<Item>(mMemManager, mTailChunk, 0);
+			MemManager* memManagerPtr = pvGetMemManagerPtr();
+			MemManager memManager = std::move(*memManagerPtr);
+			std::destroy_at(memManagerPtr);
+			Chunker::template DeleteChunk<MemManager>(memManager, mTailChunk, 1);
 		}
 	}
 
@@ -455,8 +457,6 @@ public:
 
 	void Swap(SemiListCore& list) noexcept
 	{
-		if (this != &list)	//?
-			MemManagerProxy::Swap(mMemManager, list.mMemManager);
 		std::swap(mHeadChunk, list.mHeadChunk);
 		std::swap(mTailChunk, list.mTailChunk);
 		std::swap(mCount, list.mCount);
@@ -486,12 +486,12 @@ public:
 
 	const MemManager& GetMemManager() const noexcept
 	{
-		return mMemManager;
+		return *pvGetMemManagerPtr();
 	}
 
 	MemManager& GetMemManager() noexcept
 	{
-		return mMemManager;
+		return *pvGetMemManagerPtr();
 	}
 
 	size_t GetCount() const noexcept
@@ -508,16 +508,18 @@ public:
 	void SetCount(size_t count)
 	{
 		typedef typename ItemTraits::template Creator<> ItemCreator;
-		auto itemMultiCreator = [this] (Item* newItem)
-			{ (ItemCreator(mMemManager))(newItem); };
+		MemManager& memManager = GetMemManager();
+		auto itemMultiCreator = [&memManager] (Item* newItem)
+			{ (ItemCreator(memManager))(newItem); };
 		SetCountCrt(count, itemMultiCreator);
 	}
 
 	void SetCount(size_t count, const Item& item)
 	{
 		typedef typename ItemTraits::template Creator<const Item&> ItemCreator;
-		auto itemMultiCreator = [this, &item] (Item* newItem)
-			{ (ItemCreator(mMemManager, item))(newItem); };
+		MemManager& memManager = GetMemManager();
+		auto itemMultiCreator = [&memManager, &item] (Item* newItem)
+			{ (ItemCreator(memManager, item))(newItem); };
 		SetCountCrt(count, itemMultiCreator);
 	}
 
@@ -561,7 +563,7 @@ public:
 	void AddFrontVar(ItemArgs&&... itemArgs)
 	{
 		AddFrontCrt(typename ItemTraits::template Creator<ItemArgs...>(
-			mMemManager, std::forward<ItemArgs>(itemArgs)...));
+			GetMemManager(), std::forward<ItemArgs>(itemArgs)...));
 	}
 
 	void AddFront(Item&& item)
@@ -584,7 +586,7 @@ public:
 	void AddBackVar(ItemArgs&&... itemArgs)
 	{
 		AddBackCrt(typename ItemTraits::template Creator<ItemArgs...>(
-			mMemManager, std::forward<ItemArgs>(itemArgs)...));
+			GetMemManager(), std::forward<ItemArgs>(itemArgs)...));
 	}
 
 	void AddBack(Item&& item)
@@ -610,11 +612,12 @@ public:
 	Iterator Remove(ConstIterator iter)
 	{
 		MOMO_CHECK(iter != ConstIterator() && iter != GetEnd());
+		MemManager& memManager = GetMemManager();
 		Block block = ConstIteratorProxy::GetBlock(iter);
 		Iterator resIter = internal::ProxyConstructor<Iterator>(block);
 		++resIter;
 		Chunk chunk = Chunker::GetChunk(block);
-		ItemTraits::Destroy(mMemManager,
+		ItemTraits::Destroy(memManager,
 			*Chunker::template GetItemPtr<Item>(chunk, Chunker::GetBlockIndex(block)));
 		Chunker::DeleteBlock(block);
 		if (Chunker::GetState(chunk) == State{0})
@@ -626,7 +629,7 @@ public:
 			Chunker::SetPrevChunk(nextChunk, prevChunk);
 			if (chunk == mHeadChunk)
 				mHeadChunk = nextChunk;
-			Chunker::template DeleteChunk<Item>(mMemManager, chunk, chunkItemCount);
+			Chunker::template DeleteChunk<Item>(memManager, chunk, chunkItemCount);
 		}
 		--mCount;
 		return resIter;
@@ -682,6 +685,11 @@ public:
 	//bool Contains(const ItemArg& itemArg, ItemEqualComparer itemEqualComp = ItemEqualComparer()) const
 
 private:
+	MemManager* pvGetMemManagerPtr() const noexcept
+	{
+		return Chunker::template GetItemPtr<MemManager>(mTailChunk, 0);
+	}
+
 	size_t pvGetBeginBlockIndex() const noexcept
 	{
 		size_t blockIndex = 0;
@@ -773,16 +781,16 @@ private:
 	template<internal::conceptObjectCreator<Item> ItemCreator>
 	Chunk pvAddGrow(size_t blockIndex, FastMovableFunctor<ItemCreator> itemCreator)
 	{
-		Chunk chunk = Chunker::template NewChunk<Item>(mMemManager, chunkItemCount);
+		MemManager& memManager = GetMemManager();
+		Chunk chunk = Chunker::template NewChunk<Item>(memManager, chunkItemCount);
 		internal::Finalizer fin(&Chunker::template DeleteChunk<Item, MemManager>,
-			mMemManager, chunk, chunkItemCount);
+			memManager, chunk, chunkItemCount);
 		pvAddNogrow(chunk, blockIndex, std::move(itemCreator));
 		fin.Detach();
 		return chunk;
 	}
 
 private:
-	MOMO_NO_UNIQUE_ADDRESS MemManager mMemManager;
 	Chunk mHeadChunk;
 	Chunk mTailChunk;
 	size_t mCount;
