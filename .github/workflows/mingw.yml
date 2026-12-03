@@ -86,7 +86,7 @@ jobs:
           extra_settings: 'Off'
           flags: '-std=c++23'
 
-        # GNU 16.1.0: libcxx20_tree_map_sb_access_at
+        # GNU 16.2.0: libcxx20_tree_map_sb_access_at
 #        - arch: 'x86'
 #          build_type: 'Release'
 #          test_libcxx20: 'On'

@@ -15,7 +15,7 @@ jobs:
         include:
 
         # ARM64
-        - clang_ver: '19'
+        - clang_ver: '22'
           macos_ver: 'latest'
           build_type: 'Release'
           test_libcxx20: 'Off'
@@ -24,7 +24,7 @@ jobs:
           flags: '-std=c++11 -Werror'
           path_prefix: '/opt/homebrew'
 
-        - clang_ver: '19'
+        - clang_ver: '22'
           macos_ver: 'latest'
           build_type: 'Release'
           test_libcxx20: 'On'
@@ -33,32 +33,13 @@ jobs:
           flags: '-std=c++26 -Werror'
           path_prefix: '/opt/homebrew'
 
-        - clang_ver: '20'
-          macos_ver: 'latest'
-          build_type: 'Release'
-          test_libcxx20: 'On'
-          no_exceptions_rtti: 'Off'
-          extra_settings: 'Off'
-          flags: '-std=c++26 -Werror'
-          path_prefix: '/opt/homebrew'
-
-        - clang_ver: '21'
-          macos_ver: 'latest'
-          build_type: 'Release'
-          test_libcxx20: 'On'
-          no_exceptions_rtti: 'Off'
-          extra_settings: 'Off'
-          flags: '-std=c++26 -Werror'
-          path_prefix: '/opt/homebrew'
-
-        - clang_ver: '21'
+        - clang_ver: '22'
           macos_ver: 'latest'
           build_type: 'Debug'
           test_libcxx20: 'On'
           no_exceptions_rtti: 'Off'
           extra_settings: 'Off'
-#          flags: '-std=c++26 -Werror -fsanitize=address,undefined'
-          flags: '-std=c++26 -Werror'
+          flags: '-std=c++26 -Werror -fsanitize=address,undefined'
           path_prefix: '/opt/homebrew'
 
         # x64
@@ -98,7 +79,16 @@ jobs:
           flags: '-std=c++26 -Werror'
           path_prefix: '/usr/local'
 
-        - clang_ver: '21'
+        - clang_ver: '22'
+          macos_ver: '15-intel'
+          build_type: 'Release'
+          test_libcxx20: 'On'
+          no_exceptions_rtti: 'Off'
+          extra_settings: 'Off'
+          flags: '-std=c++26 -Werror'
+          path_prefix: '/usr/local'
+
+        - clang_ver: '22'
           macos_ver: '15-intel'
           build_type: 'Debug'
           test_libcxx20: 'On'

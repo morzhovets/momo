@@ -15,7 +15,7 @@ jobs:
         include:
 
         # ARM64
-        - gcc_ver: '15'
+        - gcc_ver: '16'
           macos_ver: 'latest'
           build_type: 'Release'
           test_libcxx20: 'Off'
@@ -24,7 +24,7 @@ jobs:
           flags: '-std=c++11'
           path_prefix: '/opt/homebrew'
 
-        - gcc_ver: '15'
+        - gcc_ver: '16'
           macos_ver: 'latest'
           build_type: 'Release'
           test_libcxx20: 'On'
@@ -33,7 +33,7 @@ jobs:
           flags: '-std=c++26'
           path_prefix: '/opt/homebrew'
 
-#        - gcc_ver: '15'
+#        - gcc_ver: '16'
 #          macos_ver: 'latest'
 #          build_type: 'Debug'
 #          test_libcxx20: 'On'
@@ -43,7 +43,7 @@ jobs:
 #          path_prefix: '/opt/homebrew'
 
         # x64
-        - gcc_ver: '15'
+        - gcc_ver: '16'
           macos_ver: '15-intel'
           build_type: 'Release'
           test_libcxx20: 'Off'
@@ -52,7 +52,7 @@ jobs:
           flags: '-std=c++11'
           path_prefix: '/usr/local'
 
-        - gcc_ver: '15'
+        - gcc_ver: '16'
           macos_ver: '15-intel'
           build_type: 'Release'
           test_libcxx20: 'On'
@@ -61,7 +61,7 @@ jobs:
           flags: '-std=c++26'
           path_prefix: '/usr/local'
 
-#        - gcc_ver: '15'
+#        - gcc_ver: '16'
 #          macos_ver: '15-intel'
 #          build_type: 'Debug'
 #          test_libcxx20: 'On'
