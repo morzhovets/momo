@@ -294,7 +294,7 @@ namespace internal
 
 	template<typename THashListSetItemTraits, typename THashSetItem>
 	class HashListSetNestedHashSetItemTraits
-		: public HashSetItemTraits<THashSetItem, typename THashListSetItemTraits::MemManager>
+		: public HashSetItemTraits<THashSetItem, MemManagerPtr<typename THashListSetItemTraits::MemManager>>
 	{
 	protected:
 		typedef THashListSetItemTraits HashListSetItemTraits;
@@ -318,12 +318,12 @@ namespace internal
 
 	public:
 		typedef typename HashListSetItemTraits::Item Item;
-		typedef MemManagerPtr<typename HashListSetItemTraits::MemManager> MemManager;
+		typedef typename HashListSetItemTraits::MemManager MemManager;
 
 	public:
 		static void Destroy(MemManager& memManager, Item& item) noexcept
 		{
-			HashListSetItemTraits::Destroy(&memManager.GetBaseMemManager(), item);
+			HashListSetItemTraits::Destroy(&memManager, item);
 		}
 	};
 
@@ -420,7 +420,7 @@ public:
 	constexpr static size_t bucketMaxItemCount = HashSet::bucketMaxItemCount;
 
 private:
-	typedef typename List::MemManager MemManagerPtr;	//?
+	typedef typename HashSet::MemManager MemManagerPtr;
 
 	template<typename... ItemArgs>
 	using Creator = typename ItemTraits::template Creator<ItemArgs...>;
@@ -440,8 +440,8 @@ public:
 	}
 
 	explicit HashListSetCore(const HashTraits& hashTraits, MemManager memManager = MemManager())
-		: mHashSet(NestedHashTraits(hashTraits), std::move(memManager)),
-		mList(MemManagerPtr(GetMemManager()))
+		: mList(std::move(memManager)),
+		mHashSet(NestedHashTraits(hashTraits), MemManagerPtr(GetMemManager()))
 	{
 	}
 
@@ -466,8 +466,8 @@ public:
 	}
 
 	HashListSetCore(HashListSetCore&& hashListSet) noexcept
-		: mHashSet(std::move(hashListSet.mHashSet)),
-		mList(std::move(hashListSet.mList))
+		: mList(std::move(hashListSet.mList)),
+		mHashSet(std::move(hashListSet.mHashSet))
 	{
 	}
 
@@ -496,8 +496,8 @@ public:
 
 	void Swap(HashListSetCore& hashListSet) noexcept
 	{
-		mHashSet.Swap(hashListSet.mHashSet);
 		mList.Swap(hashListSet.mList);
+		mHashSet.Swap(hashListSet.mHashSet);
 	}
 
 	Iterator GetBegin() const noexcept
@@ -517,22 +517,22 @@ public:
 
 	const MemManager& GetMemManager() const noexcept
 	{
-		return mHashSet.GetMemManager();
+		return mList.GetMemManager();
 	}
 
 	MemManager& GetMemManager() noexcept
 	{
-		return mHashSet.GetMemManager();
+		return mList.GetMemManager();
 	}
 
 	size_t GetCount() const noexcept
 	{
-		return mHashSet.GetCount();
+		return mList.GetCount();
 	}
 
 	bool IsEmpty() const noexcept
 	{
-		return mHashSet.IsEmpty();
+		return mList.IsEmpty();
 	}
 
 	void Clear(bool shrink = true) noexcept
@@ -807,8 +807,8 @@ private:
 	}
 
 private:
-	HashSet mHashSet;
 	List mList;
+	HashSet mHashSet;
 };
 
 template<conceptObject TKey,
