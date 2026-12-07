@@ -40,9 +40,13 @@ class MemChunker : public TParams
 public:
 	typedef TParams Params;
 
-private:
-	typedef std::byte Byte;
+	typedef std::byte* Chunk;
+	typedef std::byte* Block;
+	//typedef void* Block;
 
+	constexpr static Chunk nullChunk = nullptr;
+
+private:
 	struct ChunkBytes
 	{
 		int8_t firstFreeBlockIndex;
@@ -56,27 +60,27 @@ public:
 	}
 
 	template<conceptMemManager MemManager>
-	Byte* NewChunk(MemManager& memManager) const
+	Chunk NewChunk(MemManager& memManager) const
 	{
-		Byte* begin = internal::MemManagerProxy<MemManager>::template Allocate<Byte>(
+		std::byte* begin = internal::MemManagerProxy<MemManager>::template Allocate<std::byte>(
 			memManager, pvGetChunkSize());
 		return pvNewChunk(begin);
 	}
 
 	template<conceptMemManager MemManager>
-	void DeleteChunk(MemManager& memManager, Byte* chunk) const noexcept
+	void DeleteChunk(MemManager& memManager, Chunk chunk) const noexcept
 	{
-		Byte* begin = pvGetBlock(chunk, pvGetFirstBlockIndex(chunk))
+		std::byte* begin = pvGetBlock(chunk, pvGetFirstBlockIndex(chunk))
 			- size_t{pvGetBeginOffset(chunk)};
 		internal::MemManagerProxy<MemManager>::Deallocate(memManager, begin, pvGetChunkSize());
 	}
 
-	Byte* NewBlock(Byte* chunk, size_t& freeBlockCount) const noexcept
+	Block NewBlock(Chunk chunk, size_t& freeBlockCount) const noexcept
 	{
-		Byte* bytesPos = pvGetChunkBytesPosition(chunk);
+		std::byte* bytesPos = pvGetChunkBytesPosition(chunk);
 		ChunkBytes bytes = pvGetChunkBytes(bytesPos);
 		MOMO_ASSERT(bytes.freeBlockCount > 0);
-		Byte* block = pvGetBlock(chunk, bytes.firstFreeBlockIndex);
+		Block block = pvGetBlock(chunk, bytes.firstFreeBlockIndex);
 		bytes.firstFreeBlockIndex = pvGetNextFreeBlockIndex(block);
 		--bytes.freeBlockCount;
 		pvSetChunkBytes(bytesPos, bytes);
@@ -84,14 +88,14 @@ public:
 		return block;
 	}
 
-	void DeleteBlock(Byte* block, Byte*& chunk, size_t& freeBlockCount) const noexcept
+	void DeleteBlock(Block block, Chunk& chunk, size_t& freeBlockCount) const noexcept
 	{
 		int8_t blockIndex = pvGetBlockIndex(block, chunk);
 		freeBlockCount = static_cast<size_t>(pvDeleteBlock(block, chunk, blockIndex));
 	}
 
-	template<internal::conceptPredicate<Byte*> BlockFilter>
-	void DeleteBlocks(Byte* chunk, FastCopyableFunctor<BlockFilter> blockFilter) const
+	template<internal::conceptPredicate<Block> BlockFilter>
+	void DeleteBlocks(Chunk chunk, FastCopyableFunctor<BlockFilter> blockFilter) const
 	{
 		int8_t firstBlockIndex = pvGetFirstBlockIndex(chunk);
 		internal::BitMath::Word freeBlockBits[internal::BitMath::GetWordCount(127)] = {};
@@ -107,28 +111,33 @@ public:
 			if (internal::BitMath::GetBit(freeBlockBits, i))
 				continue;
 			int8_t blockIndex = firstBlockIndex + static_cast<int8_t>(i);
-			Byte* block = pvGetBlock(chunk, blockIndex);
+			Block block = pvGetBlock(chunk, blockIndex);
 			if (blockFilter(block))
 				pvDeleteBlock(block, chunk, blockIndex);
 		}
 	}
 
-	Byte* GetPrevChunk(Byte* chunk) const noexcept
+	static void* GetPtr(Block block) noexcept
 	{
-		return internal::MemCopyer::FromBuffer<Byte*>(pvGetPrevChunkPosition(chunk));
+		return block;
 	}
 
-	void SetPrevChunk(Byte* chunk, Byte* prevChunk) const noexcept
+	Chunk GetPrevChunk(Chunk chunk) const noexcept
+	{
+		return internal::MemCopyer::FromBuffer<Chunk>(pvGetPrevChunkPosition(chunk));
+	}
+
+	void SetPrevChunk(Chunk chunk, Chunk prevChunk) const noexcept
 	{
 		return internal::MemCopyer::ToBuffer(prevChunk, pvGetPrevChunkPosition(chunk));
 	}
 
-	Byte* GetNextChunk(Byte* chunk) const noexcept
+	Chunk GetNextChunk(Chunk chunk) const noexcept
 	{
-		return internal::MemCopyer::FromBuffer<Byte*>(pvGetNextChunkPosition(chunk));
+		return internal::MemCopyer::FromBuffer<Chunk>(pvGetNextChunkPosition(chunk));
 	}
 
-	void SetNextChunk(Byte* chunk, Byte* nextChunk) const noexcept
+	void SetNextChunk(Chunk chunk, Chunk nextChunk) const noexcept
 	{
 		return internal::MemCopyer::ToBuffer(nextChunk, pvGetNextChunkPosition(chunk));
 	}
@@ -141,23 +150,23 @@ private:
 			size_t{1} << std::countr_zero(blockAlignment));
 	}
 
-	static int8_t pvGetNextFreeBlockIndex(Byte* block) noexcept
+	static int8_t pvGetNextFreeBlockIndex(Block block) noexcept
 	{
 		return internal::MemCopyer::FromBuffer<int8_t>(block);
 	}
 
-	static void pvSetNextFreeBlockIndex(Byte* block, int8_t nextFreeBlockIndex) noexcept
+	static void pvSetNextFreeBlockIndex(Block block, int8_t nextFreeBlockIndex) noexcept
 	{
 		internal::MemCopyer::ToBuffer(nextFreeBlockIndex, block);
 	}
 
-	Byte* pvGetBlock(Byte* chunk, int8_t index) const noexcept
+	Block pvGetBlock(Chunk chunk, int8_t index) const noexcept
 	{
 		return chunk + ptrdiff_t{index} * static_cast<ptrdiff_t>(Params::GetBlockSize())
 			+ (static_cast<ptrdiff_t>(Params::GetBlockAlignment()) & -ptrdiff_t{index >= 0});
 	}
 
-	int8_t pvGetBlockIndex(Byte* block, Byte*& chunk) const noexcept
+	int8_t pvGetBlockIndex(Block block, Chunk& chunk) const noexcept
 	{
 		const uintptr_t uipBlockSize = uintptr_t{Params::GetBlockSize()};
 		const uintptr_t uipBlockAlignment = uintptr_t{Params::GetBlockAlignment()};
@@ -172,7 +181,7 @@ private:
 		return static_cast<int8_t>(index);
 	}
 
-	Byte* pvNewChunk(Byte* begin) const noexcept
+	Chunk pvNewChunk(std::byte* begin) const noexcept
 	{
 		const uintptr_t uipBlockSize = uintptr_t{Params::GetBlockSize()};
 		const uintptr_t uipBlockAlignment = uintptr_t{Params::GetBlockAlignment()};
@@ -186,16 +195,16 @@ private:
 			uipBlock += uipBlockAlignment;
 		size_t beginOffset = static_cast<size_t>(uipBlock - uipBegin);
 		MOMO_ASSERT(beginOffset < (1 << 16));
-		Byte* block = begin + beginOffset;
-		Byte* chunk;
+		Block block = begin + beginOffset;
+		Chunk chunk;
 		int8_t blockIndex = pvGetBlockIndex(block, chunk);
 		pvSetFirstBlockIndex(chunk, blockIndex);
 		ChunkBytes bytes;
 		bytes.firstFreeBlockIndex = blockIndex;
 		bytes.freeBlockCount = static_cast<int8_t>(uipBlockCount);
 		pvSetChunkBytes(pvGetChunkBytesPosition(chunk), bytes);
-		SetPrevChunk(chunk, nullptr);
-		SetNextChunk(chunk, nullptr);
+		SetPrevChunk(chunk, nullChunk);
+		SetNextChunk(chunk, nullChunk);
 		pvSetBeginOffset(chunk, static_cast<uint16_t>(beginOffset));
 		for (uintptr_t i = 1; i < uipBlockCount; ++i)
 		{
@@ -207,9 +216,9 @@ private:
 		return chunk;
 	}
 
-	int8_t pvDeleteBlock(Byte* block, Byte* chunk, int8_t blockIndex) const noexcept
+	int8_t pvDeleteBlock(Block block, Chunk chunk, int8_t blockIndex) const noexcept
 	{
-		Byte* bytesPos = pvGetChunkBytesPosition(chunk);
+		std::byte* bytesPos = pvGetChunkBytesPosition(chunk);
 		ChunkBytes bytes = pvGetChunkBytes(bytesPos);
 		pvSetNextFreeBlockIndex(block, bytes.firstFreeBlockIndex);
 		bytes.firstFreeBlockIndex = blockIndex;
@@ -225,60 +234,60 @@ private:
 		return Params::GetBlockCount() * blockSize + pvGetAlignmentAddend()
 			+ (2 + (blockSize / blockAlignment) % 2) * blockAlignment
 			+ (pvIsChunkBytesNear() ? 0 : sizeof(ChunkBytes))
-			+ 2 * sizeof(Byte*) + sizeof(uint16_t);
+			+ 2 * sizeof(Chunk) + sizeof(uint16_t);
 	}
 
-	static int8_t pvGetFirstBlockIndex(Byte* chunk) noexcept
+	static int8_t pvGetFirstBlockIndex(Chunk chunk) noexcept
 	{
 		return internal::MemCopyer::FromBuffer<int8_t>(chunk);
 	}
 
-	static void pvSetFirstBlockIndex(Byte* chunk, int8_t firstBlockIndex) noexcept
+	static void pvSetFirstBlockIndex(Chunk chunk, int8_t firstBlockIndex) noexcept
 	{
 		internal::MemCopyer::ToBuffer(firstBlockIndex, chunk);
 	}
 
-	ChunkBytes pvGetChunkBytes(Byte* chunkBytesPos) const noexcept
+	ChunkBytes pvGetChunkBytes(std::byte* chunkBytesPos) const noexcept
 	{
 		return internal::MemCopyer::FromBuffer<ChunkBytes>(chunkBytesPos);
 	}
 
-	void pvSetChunkBytes(Byte* chunkBytesPos, ChunkBytes chunkBytes) const noexcept
+	void pvSetChunkBytes(std::byte* chunkBytesPos, ChunkBytes chunkBytes) const noexcept
 	{
 		internal::MemCopyer::ToBuffer(chunkBytes, chunkBytesPos);
 	}
 
-	Byte* pvGetChunkBytesPosition(Byte* chunk) const noexcept
+	std::byte* pvGetChunkBytesPosition(Chunk chunk) const noexcept
 	{
 		return pvIsChunkBytesNear() ? chunk + 1 : pvGetBlocksEndPosition(chunk);
 	}
 
-	Byte* pvGetPrevChunkPosition(Byte* chunk) const noexcept
+	std::byte* pvGetPrevChunkPosition(Chunk chunk) const noexcept
 	{
 		return pvGetBlocksEndPosition(chunk) + (pvIsChunkBytesNear() ? 0 : sizeof(ChunkBytes));
 	}
 
-	Byte* pvGetNextChunkPosition(Byte* chunk) const noexcept
+	std::byte* pvGetNextChunkPosition(Chunk chunk) const noexcept
 	{
-		return pvGetPrevChunkPosition(chunk) + sizeof(Byte*);
+		return pvGetPrevChunkPosition(chunk) + sizeof(Chunk);
 	}
 
-	uint16_t pvGetBeginOffset(Byte* chunk) const noexcept
+	uint16_t pvGetBeginOffset(Chunk chunk) const noexcept
 	{
 		return internal::MemCopyer::FromBuffer<uint16_t>(pvGetBeginOffsetPosition(chunk));
 	}
 
-	void pvSetBeginOffset(Byte* chunk, uint16_t beginOffset) const noexcept
+	void pvSetBeginOffset(Chunk chunk, uint16_t beginOffset) const noexcept
 	{
 		internal::MemCopyer::ToBuffer(beginOffset, pvGetBeginOffsetPosition(chunk));
 	}
 
-	Byte* pvGetBeginOffsetPosition(Byte* chunk) const noexcept
+	std::byte* pvGetBeginOffsetPosition(Chunk chunk) const noexcept
 	{
-		return pvGetNextChunkPosition(chunk) + sizeof(Byte*);
+		return pvGetNextChunkPosition(chunk) + sizeof(Chunk);
 	}
 
-	Byte* pvGetBlocksEndPosition(Byte* chunk) const noexcept
+	std::byte* pvGetBlocksEndPosition(Chunk chunk) const noexcept
 	{
 		return chunk + Params::GetBlockAlignment()
 			+ (Params::GetBlockCount() - static_cast<size_t>(-pvGetFirstBlockIndex(chunk)))
