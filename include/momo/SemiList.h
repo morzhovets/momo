@@ -18,10 +18,10 @@
 
 #pragma once
 
+#include "details/ListChunker.h"
 #include "ObjectManager.h"
 #include "IteratorUtility.h"
 #include "KeyUtility.h"
-#include "details/ListChunker.h"
 
 namespace momo
 {
@@ -45,7 +45,7 @@ namespace internal
 		typedef typename Settings::Chunker Chunker;
 		typedef typename Chunker::Chunk Chunk;
 		typedef typename Chunker::Block Block;
-		typedef typename Chunker::State State;	//?
+		typedef typename Chunker::State ChunkState;
 
 	public:
 		explicit SemiListIterator() noexcept
@@ -63,9 +63,9 @@ namespace internal
 			MOMO_CHECK(mBlock != Chunker::nullBlock);
 			Chunk chunk = Chunker::GetChunk(mBlock);
 			size_t blockIndex = Chunker::GetBlockIndex(mBlock);
-			State state = Chunker::GetState(chunk);
-			State state2 = state >> (blockIndex + 1) << (blockIndex + 1);
-			if (state2 != State{0})
+			ChunkState state = Chunker::GetState(chunk);
+			ChunkState state2 = state >> (blockIndex + 1) << (blockIndex + 1);
+			if (state2 != ChunkState{0})
 			{
 				size_t nextBlockIndex = static_cast<size_t>(std::countr_zero(state2));
 				mBlock = Chunker::GetBlock(chunk, nextBlockIndex);
@@ -74,8 +74,8 @@ namespace internal
 			{
 				Chunk nextChunk = Chunker::GetNextChunk(chunk);
 				MOMO_CHECK(nextChunk != Chunker::nullChunk);
-				State nextState = Chunker::GetState(nextChunk);
-				if (nextState != State{0})
+				ChunkState nextState = Chunker::GetState(nextChunk);
+				if (nextState != ChunkState{0})
 				{
 					size_t nextBlockIndex = static_cast<size_t>(std::countr_zero(nextState));
 					mBlock = Chunker::GetBlock(nextChunk, nextBlockIndex);
@@ -94,9 +94,9 @@ namespace internal
 			MOMO_CHECK(mBlock != Chunker::nullBlock);
 			Chunk chunk = Chunker::GetChunk(mBlock);
 			size_t blockIndex = Chunker::GetBlockIndex(mBlock);
-			State state = Chunker::GetState(chunk);
-			State state2 = state & uintptr_t((size_t{1} << blockIndex) - 1);
-			if (state2 != State{0})
+			ChunkState state = Chunker::GetState(chunk);
+			ChunkState state2 = state & uintptr_t((size_t{1} << blockIndex) - 1);
+			if (state2 != ChunkState{0})
 			{
 				size_t prevBlockIndex = static_cast<size_t>(std::bit_width(state2) - 1);
 				mBlock = Chunker::GetBlock(chunk, prevBlockIndex);
@@ -105,8 +105,8 @@ namespace internal
 			{
 				Chunk prevChunk = Chunker::GetPrevChunk(chunk);
 				MOMO_CHECK(prevChunk != Chunker::nullChunk);
-				State prevState = Chunker::GetState(prevChunk);
-				MOMO_ASSERT(prevState != State{0});
+				ChunkState prevState = Chunker::GetState(prevChunk);
+				MOMO_ASSERT(prevState != ChunkState{0});
 				size_t prevBlockIndex = static_cast<size_t>(std::bit_width(prevState) - 1);
 				mBlock = Chunker::GetBlock(prevChunk, prevBlockIndex);
 			}
@@ -142,7 +142,7 @@ namespace internal
 		bool ptIsEmpty() const noexcept
 		{
 			return mBlock == Chunker::nullBlock
-				|| Chunker::GetState(Chunker::GetChunk(mBlock)) == State{0};
+				|| Chunker::GetState(Chunker::GetChunk(mBlock)) == ChunkState{0};
 		}
 
 	private:
@@ -202,7 +202,7 @@ private:
 	typedef typename Settings::Chunker Chunker;
 	typedef typename Chunker::Chunk Chunk;
 	typedef typename Chunker::Block Block;
-	typedef typename Chunker::State State;	//?
+	typedef typename Chunker::State ChunkState;
 
 	constexpr static size_t chunkItemCount = internal::UIntMath<>::Min(8, Chunker::maxCount);
 
@@ -467,7 +467,7 @@ public:
 		ItemTraits::Destroy(memManager,
 			*Chunker::template GetItemPtr<Item>(chunk, Chunker::GetBlockIndex(block)));
 		Chunker::DeleteBlock(block);
-		if (Chunker::GetState(chunk) == State{0})
+		if (Chunker::GetState(chunk) == ChunkState{0})
 		{
 			Chunk prevChunk = Chunker::GetPrevChunk(chunk);
 			Chunk nextChunk = Chunker::GetNextChunk(chunk);

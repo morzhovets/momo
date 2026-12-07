@@ -148,8 +148,8 @@ private:
 		Chunk chunk = begin + pvGetChunkHeadSize();
 		MOMO_ASSERT(static_cast<size_t>(internal::PtrCaster::ToUInt(chunk)) % chunkAlignment == 0);
 		pvSetState(chunk, State{0});
-		SetPrevChunk(chunk, nullptr);
-		SetNextChunk(chunk, nullptr);
+		SetPrevChunk(chunk, nullChunk);
+		SetNextChunk(chunk, nullChunk);
 		return chunk;
 	}
 
