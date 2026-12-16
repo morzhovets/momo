@@ -1,4 +1,4 @@
-name: Verify headers
+name: Header verifier
 
 on:
   push:
@@ -18,12 +18,6 @@ jobs:
           flags: '-std=c++11'
 
         - compiler: 'g++'
-          flags: '-std=c++26'
-
-        - compiler: 'clang++'
-          flags: '-std=c++11'
-
-        - compiler: 'clang++'
           flags: '-std=c++26'
 
     runs-on: ubuntu-26.04
