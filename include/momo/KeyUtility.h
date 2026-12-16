@@ -133,6 +133,24 @@ namespace internal
 			return pvMult64(hashCode64 ^ uint64_t{static_cast<unsigned char>(c)}, fnvPrime64);
 		}
 	};
+
+	class CompareHelper
+	{
+	public:
+		template<typename KeyArg1, typename KeyArg2>
+		static EnableIf<!std::is_pointer<KeyArg1>::value || !std::is_pointer<KeyArg2>::value,
+		bool> IsLess(const KeyArg1& key1, const KeyArg2& key2)
+		{
+			return key1 < key2;
+		}
+
+		template<typename KeyArg1, typename KeyArg2>
+		static EnableIf<std::is_pointer<KeyArg1>::value && std::is_pointer<KeyArg2>::value,
+		bool> IsLess(const KeyArg1& key1, const KeyArg2& key2) noexcept
+		{
+			return std::less<typename std::common_type<KeyArg1, KeyArg2>::type>()(key1, key2);	// c++11
+		}
+	};
 }
 
 } // namespace momo

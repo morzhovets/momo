@@ -84,17 +84,9 @@ public:
 	}
 
 	template<typename KeyArg1, typename KeyArg2>
-	internal::EnableIf<!std::is_pointer<KeyArg1>::value || !std::is_pointer<KeyArg2>::value,
-	bool> IsLess(const KeyArg1& key1, const KeyArg2& key2) const
+	bool IsLess(const KeyArg1& key1, const KeyArg2& key2) const
 	{
-		return key1 < key2;
-	}
-
-	template<typename KeyArg1, typename KeyArg2>
-	internal::EnableIf<std::is_pointer<KeyArg1>::value && std::is_pointer<KeyArg2>::value,
-	bool> IsLess(const KeyArg1& key1, const KeyArg2& key2) const noexcept
-	{
-		return std::less<typename std::common_type<KeyArg1, KeyArg2>::type>()(key1, key2);
+		return internal::CompareHelper::IsLess(key1, key2);
 	}
 };
 
