@@ -57,7 +57,7 @@ jobs:
           flags: '-std=c++26 -Werror'
 
         # AppleClang 21.0.0 ARM64
-        - xcode_ver: '26.5'
+        - xcode_ver: '26.6'
           macos_ver: '26'
           build_type: 'Release'
           test_libcxx20: 'Off'
@@ -65,7 +65,7 @@ jobs:
           extra_settings: 'Off'
           flags: '-std=c++14 -Werror'
 
-        - xcode_ver: '26.5'
+        - xcode_ver: '26.6'
           macos_ver: '26'
           build_type: 'Release'
           test_libcxx20: 'Off'
@@ -73,7 +73,7 @@ jobs:
           extra_settings: 'Off'
           flags: '-std=c++17 -Werror'
 
-        - xcode_ver: '26.5'
+        - xcode_ver: '26.6'
           macos_ver: '26'
           build_type: 'Release'
           test_libcxx20: 'On'
@@ -81,7 +81,7 @@ jobs:
           extra_settings: 'Off'
           flags: '-std=c++20 -Werror'
 
-        - xcode_ver: '26.5'
+        - xcode_ver: '26.6'
           macos_ver: '26'
           build_type: 'Release'
           test_libcxx20: 'On'
@@ -89,7 +89,7 @@ jobs:
           extra_settings: 'Off'
           flags: '-std=c++23 -Werror'
 
-        - xcode_ver: '26.5'
+        - xcode_ver: '26.6'
           macos_ver: '26'
           build_type: 'Release'
           test_libcxx20: 'On'
@@ -97,7 +97,7 @@ jobs:
           extra_settings: 'Off'
           flags: '-std=c++26 -Werror'
 
-        - xcode_ver: '26.5'
+        - xcode_ver: '26.6'
           macos_ver: '26'
           build_type: 'Debug'
           test_libcxx20: 'On'
@@ -105,7 +105,7 @@ jobs:
           extra_settings: 'Off'
           flags: '-std=c++26 -Werror'
 
-        - xcode_ver: '26.5'
+        - xcode_ver: '26.6'
           macos_ver: '26'
           build_type: 'Release'
           test_libcxx20: 'On'
@@ -113,7 +113,7 @@ jobs:
           extra_settings: 'Off'
           flags: '-std=c++26 -Werror'
 
-        - xcode_ver: '26.5'
+        - xcode_ver: '26.6'
           macos_ver: '26'
           build_type: 'Release'
           test_libcxx20: 'On'
@@ -156,7 +156,7 @@ jobs:
 
         # AppleClang 17.0.0 x64
         - xcode_ver: '26.3'
-          macos_ver: '15-intel'
+          macos_ver: '26-intel'
           build_type: 'Release'
           test_libcxx20: 'On'
           no_exceptions_rtti: 'Off'
@@ -164,7 +164,7 @@ jobs:
           flags: '-std=c++26 -Werror'
 
         # AppleClang 21.0.0 x64
-        - xcode_ver: '26.5'
+        - xcode_ver: '26.6'
           macos_ver: '26-intel'
           build_type: 'Release'
           test_libcxx20: 'Off'
@@ -172,7 +172,7 @@ jobs:
           extra_settings: 'Off'
           flags: '-std=c++14 -Werror'
 
-        - xcode_ver: '26.5'
+        - xcode_ver: '26.6'
           macos_ver: '26-intel'
           build_type: 'Release'
           test_libcxx20: 'Off'
@@ -180,7 +180,7 @@ jobs:
           extra_settings: 'Off'
           flags: '-std=c++17 -Werror'
 
-        - xcode_ver: '26.5'
+        - xcode_ver: '26.6'
           macos_ver: '26-intel'
           build_type: 'Release'
           test_libcxx20: 'On'
@@ -188,7 +188,7 @@ jobs:
           extra_settings: 'Off'
           flags: '-std=c++20 -Werror'
 
-        - xcode_ver: '26.5'
+        - xcode_ver: '26.6'
           macos_ver: '26-intel'
           build_type: 'Release'
           test_libcxx20: 'On'
@@ -196,7 +196,7 @@ jobs:
           extra_settings: 'Off'
           flags: '-std=c++23 -Werror'
 
-        - xcode_ver: '26.5'
+        - xcode_ver: '26.6'
           macos_ver: '26-intel'
           build_type: 'Release'
           test_libcxx20: 'On'
@@ -204,7 +204,7 @@ jobs:
           extra_settings: 'Off'
           flags: '-std=c++26 -Werror'
 
-        - xcode_ver: '26.5'
+        - xcode_ver: '26.6'
           macos_ver: '26-intel'
           build_type: 'Debug'
           test_libcxx20: 'On'
@@ -212,7 +212,7 @@ jobs:
           extra_settings: 'Off'
           flags: '-std=c++26 -Werror'
 
-        - xcode_ver: '26.5'
+        - xcode_ver: '26.6'
           macos_ver: '26-intel'
           build_type: 'Release'
           test_libcxx20: 'On'
@@ -220,7 +220,7 @@ jobs:
           extra_settings: 'Off'
           flags: '-std=c++26 -Werror'
 
-        - xcode_ver: '26.5'
+        - xcode_ver: '26.6'
           macos_ver: '26-intel'
           build_type: 'Release'
           test_libcxx20: 'On'
