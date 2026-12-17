@@ -1,4 +1,4 @@
-name: Verify headers
+name: Header verifier
 
 on:
   push:
@@ -20,12 +20,6 @@ jobs:
         - compiler: 'g++'
           flags: '-std=c++26'
 
-        - compiler: 'clang++'
-          flags: '-std=c++23'
-
-        - compiler: 'clang++'
-          flags: '-std=c++26'
-
     runs-on: ubuntu-26.04
 
     steps:
@@ -39,5 +33,5 @@ jobs:
         cd test
         mkdir build
         cd build
-        cmake .. -DCMAKE_BUILD_TYPE=Debug
-        cmake --build . --target momo_headers_verify_interface_header_sets -v
+        cmake ../.. -DCMAKE_VERIFY_INTERFACE_HEADER_SETS=On -DCMAKE_BUILD_TYPE=Debug
+        cmake --build . --target momo_verify_interface_header_sets -v

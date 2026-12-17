@@ -3,7 +3,7 @@
 #  https://github.com/morzhovets/momo/blob/master/LICENSE
 #  for details.
 
-cmake_minimum_required(VERSION 3.24...4.4)
+cmake_minimum_required(VERSION 3.20...4.4)
 
 project(momo_test
   LANGUAGES CXX)
@@ -15,6 +15,7 @@ message(STATUS "MOMO_TEST_EXTRA_SETTINGS: " ${MOMO_TEST_EXTRA_SETTINGS})
 
 message(STATUS "CMAKE_CXX_COMPILER_ID: " ${CMAKE_CXX_COMPILER_ID})
 message(STATUS "CMAKE_CXX_COMPILER_FRONTEND_VARIANT: " ${CMAKE_CXX_COMPILER_FRONTEND_VARIANT})
+message(STATUS "CMAKE_CXX_COMPILER_VERSION: " ${CMAKE_CXX_COMPILER_VERSION})
 message(STATUS "CMAKE_CXX_STANDARD: " ${CMAKE_CXX_STANDARD})
 message(STATUS "CMAKE_CXX_FLAGS: " ${CMAKE_CXX_FLAGS})
 message(STATUS "CMAKE_BUILD_TYPE: " ${CMAKE_BUILD_TYPE})
@@ -105,11 +106,3 @@ if(MOMO_TEST_PRINT_BIN_SIZES)
       VERBATIM)
   endif()
 endif()
-
-# cmake --build . --target momo_headers_verify_interface_header_sets -v
-add_library(momo_headers INTERFACE)
-file(GLOB_RECURSE MOMO_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../include/*.h")
-target_sources(momo_headers INTERFACE FILE_SET HEADERS
-  BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/../include"
-  FILES ${MOMO_HEADERS})
-set_target_properties(momo_headers PROPERTIES VERIFY_INTERFACE_HEADER_SETS TRUE)
