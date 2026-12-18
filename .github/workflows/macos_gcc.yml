@@ -16,7 +16,7 @@ jobs:
 
         # ARM64
         - gcc_ver: '16'
-          macos_ver: 'latest'
+          macos_ver: '15'
           build_type: 'Release'
           test_libcxx20: 'Off'
           no_exceptions_rtti: 'Off'
@@ -25,7 +25,7 @@ jobs:
           path_prefix: '/opt/homebrew'
 
         - gcc_ver: '16'
-          macos_ver: 'latest'
+          macos_ver: '15'
           build_type: 'Release'
           test_libcxx20: 'On'
           no_exceptions_rtti: 'Off'
@@ -34,7 +34,7 @@ jobs:
           path_prefix: '/opt/homebrew'
 
 #        - gcc_ver: '16'
-#          macos_ver: 'latest'
+#          macos_ver: '15'
 #          build_type: 'Debug'
 #          test_libcxx20: 'On'
 #          no_exceptions_rtti: 'Off'
@@ -43,7 +43,7 @@ jobs:
 #          path_prefix: '/opt/homebrew'
 
         # x64
-        - gcc_ver: '16'
+        - gcc_ver: '15'
           macos_ver: '26-intel'
           build_type: 'Release'
           test_libcxx20: 'Off'
@@ -52,7 +52,7 @@ jobs:
           flags: '-std=c++11'
           path_prefix: '/usr/local'
 
-        - gcc_ver: '16'
+        - gcc_ver: '15'
           macos_ver: '26-intel'
           build_type: 'Release'
           test_libcxx20: 'On'
@@ -61,7 +61,7 @@ jobs:
           flags: '-std=c++26'
           path_prefix: '/usr/local'
 
-#        - gcc_ver: '16'
+#        - gcc_ver: '15'
 #          macos_ver: '26-intel'
 #          build_type: 'Debug'
 #          test_libcxx20: 'On'
@@ -75,9 +75,8 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@v6
-#    - name: Install Ninja
-#      run: brew install ninja
     - name: Install GCC
+      if: matrix.macos_ver != '26-intel'
       run: brew install gcc@${{ matrix.gcc_ver }}
     - name: Build
       env:
